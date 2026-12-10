@@ -1,0 +1,6 @@
+{
+  "name": "AfterFiring.Application",
+  "rootNamespace": "AfterFiring.Application",
+  "references": ["AfterFiring.Domain"],
+  "noEngineReferences": true
+}

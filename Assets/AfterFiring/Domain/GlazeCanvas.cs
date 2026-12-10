@@ -12,6 +12,7 @@ namespace AfterFiring.Domain
         private const float MaximumStampSeconds = 0.25f;
 
         private readonly float[] _thickness;
+        private readonly byte[] _packedThickness;
 
         public GlazeCanvas(int width, int height)
         {
@@ -27,7 +28,9 @@ namespace AfterFiring.Domain
 
             Width = width;
             Height = height;
-            _thickness = new float[checked(width * height * ChannelCount)];
+            int channelLength = checked(width * height * ChannelCount);
+            _thickness = new float[channelLength];
+            _packedThickness = new byte[channelLength];
         }
 
         public int Width { get; }
@@ -67,7 +70,7 @@ namespace AfterFiring.Domain
                     float next = Math.Min(1f, _thickness[index] + falloff * falloff * strength);
                     if (next > _thickness[index])
                     {
-                        _thickness[index] = next;
+                        SetThickness(index, next);
                         isPainted = true;
                     }
                 }
@@ -90,6 +93,7 @@ namespace AfterFiring.Domain
             }
 
             Array.Clear(_thickness, 0, _thickness.Length);
+            Array.Clear(_packedThickness, 0, _packedThickness.Length);
             HasGlaze = false;
             Version++;
             return true;
@@ -107,15 +111,12 @@ namespace AfterFiring.Domain
 
         public void CopyPacked(byte[] rgb)
         {
-            if (rgb == null || rgb.Length != _thickness.Length)
+            if (rgb == null || rgb.Length != _packedThickness.Length)
             {
                 throw new ArgumentException("The destination must store three bytes per glaze texel.", nameof(rgb));
             }
 
-            for (int index = 0; index < _thickness.Length; index++)
-            {
-                rgb[index] = (byte)(_thickness[index] * byte.MaxValue + 0.5f);
-            }
+            Buffer.BlockCopy(_packedThickness, 0, rgb, 0, _packedThickness.Length);
         }
 
         public void Replace(float[] thickness)
@@ -130,12 +131,18 @@ namespace AfterFiring.Domain
             for (int index = 0; index < _thickness.Length; index++)
             {
                 float amount = Math.Clamp(thickness[index], 0f, 1f);
-                _thickness[index] = amount;
+                SetThickness(index, amount);
                 isPainted |= amount > 0f;
             }
 
             HasGlaze = isPainted;
             Version++;
+        }
+
+        private void SetThickness(int index, float amount)
+        {
+            _thickness[index] = amount;
+            _packedThickness[index] = (byte)(amount * byte.MaxValue + 0.5f);
         }
 
         private int WrapColumn(int x)

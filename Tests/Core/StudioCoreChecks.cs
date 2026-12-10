@@ -12,13 +12,14 @@ namespace AfterFiring.Tests
         public static void Main()
         {
             WrapAndAccumulateCoat();
+            KeepPackedCoatingInSyncWithThickness();
             FireVisibleRunsBelowOverloadedGlaze();
             AssessIntentionalRegionsAndColors();
             PreventCommandsOutsideTheirPhase();
             UpdateKilnExactlyOnceAndKeepResult();
             RetryOrderWithoutPersistingIt();
             CompleteWorkshopAndResumeAcceptedOrders();
-            Console.WriteLine("Passed 7 After Firing core checks.");
+            Console.WriteLine("Passed 8 After Firing core checks.");
         }
 
         private static void WrapAndAccumulateCoat()
@@ -44,6 +45,53 @@ namespace AfterFiring.Tests
             int index = row * coating.Width * GlazeCanvas.ChannelCount;
             Check(rgb[index] == 0 && rgb[index + 1] > 100 && rgb[index + 2] == 0,
                 "Packed RGB channels must correspond to the actual pigments.");
+        }
+
+        private static void KeepPackedCoatingInSyncWithThickness()
+        {
+            GlazeCanvas coating = CreateCoating();
+            byte[] rgb = new byte[coating.Width * coating.Height * GlazeCanvas.ChannelCount];
+
+            Check(coating.Paint(0.99f, 0.61f, 0, TapSeconds), "Painting across the seam must change the coat.");
+            Check(coating.Paint(0.02f, 0.65f, 2, TapSeconds), "A second pigment must change its own channel.");
+            CheckPackedMatchesThickness(coating, rgb);
+
+            float[] replacement = new float[rgb.Length];
+            replacement[0] = 0.5f;
+            replacement[1] = -0.5f;
+            replacement[2] = 1.5f;
+            replacement[^1] = 0.25f;
+            coating.Replace(replacement);
+            CheckPackedMatchesThickness(coating, rgb);
+            Check(rgb[0] == 128 && rgb[1] == 0 && rgb[2] == 255 && rgb[^1] == 64,
+                "Packing must round clamped amounts to the nearest byte.");
+
+            Check(coating.Clear(), "Clearing a replaced coat must succeed.");
+            CheckPackedMatchesThickness(coating, rgb);
+            Check(rgb[0] == 0 && rgb[2] == 0 && rgb[^1] == 0, "Clearing must zero the rendering buffer.");
+        }
+
+        private static void CheckPackedMatchesThickness(GlazeCanvas coating, byte[] rgb)
+        {
+            coating.CopyPacked(rgb);
+            int index = 0;
+            for (int row = 0; row < coating.Height; row++)
+            {
+                for (int column = 0; column < coating.Width; column++)
+                {
+                    for (int channel = 0; channel < GlazeCanvas.ChannelCount; channel++)
+                    {
+                        float thickness = coating.GetThickness(column, row, channel);
+                        byte expected = (byte)(thickness * byte.MaxValue + 0.5f);
+                        if (rgb[index] != expected)
+                        {
+                            throw new InvalidOperationException($"Pigment byte {index} must match the stored amount.");
+                        }
+
+                        index++;
+                    }
+                }
+            }
         }
 
         private static void FireVisibleRunsBelowOverloadedGlaze()

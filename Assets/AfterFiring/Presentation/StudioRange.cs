@@ -12,9 +12,9 @@ namespace AfterFiring.Presentation
 
         private RectTransform _rail;
         private RectTransform _bar;
-        private RectTransform _thumb;
+        private KilnDial _dial;
         private float _value;
-        private float _displayValue;
+        private float _displayValue = -1f;
         private int _pointerId;
         private bool _isHeld;
 
@@ -27,10 +27,15 @@ namespace AfterFiring.Presentation
                 return;
             }
 
-            _displayValue = Mathf.Lerp(_displayValue, _value, 1f - Mathf.Exp(-Time.deltaTime * ApproachSpeed));
-            float length = _rail.rect.width;
-            _bar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, length * _displayValue);
-            _thumb.anchoredPosition = new Vector2(length * _displayValue, 0f);
+            if (Mathf.Abs(_displayValue - _value) < 0.001f)
+            {
+                return;
+            }
+
+            _displayValue = Mathf.Lerp(Mathf.Max(0f, _displayValue), _value,
+                1f - Mathf.Exp(-Time.deltaTime * ApproachSpeed));
+            _bar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, _rail.rect.width * _displayValue);
+            _dial.SetLevel(_displayValue);
         }
 
         private void OnDisable()
@@ -38,11 +43,11 @@ namespace AfterFiring.Presentation
             _isHeld = false;
         }
 
-        public void SetUp(RectTransform rail, RectTransform bar, RectTransform thumb)
+        public void SetUp(RectTransform rail, RectTransform bar, KilnDial dial)
         {
             _rail = rail;
             _bar = bar;
-            _thumb = thumb;
+            _dial = dial;
         }
 
         public void SetValue(float value)

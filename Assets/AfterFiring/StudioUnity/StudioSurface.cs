@@ -26,6 +26,7 @@ namespace AfterFiring.StudioUnity
         [SerializeField] private LineRenderer _brushRing;
         [SerializeField] private Mesh[] _forms;
         [SerializeField] private StudioSound _sound;
+        [SerializeField] private StudioHeatDisplay _heatDisplay;
 
         private readonly int _coatingProperty = Shader.PropertyToID("_Coating");
         private readonly int _heatProperty = Shader.PropertyToID("_Heat");
@@ -38,9 +39,13 @@ namespace AfterFiring.StudioUnity
         private StudioFrame _frame;
         private Texture2D _coating;
         private byte[] _pixels;
-        private MaterialPropertyBlock _clayProperties;
-        private MaterialPropertyBlock _stageProperties;
-        private MaterialPropertyBlock _lampProperties;
+        private Material _clayMaterial;
+        private Material _stageMaterial;
+        private Material _lampMaterial;
+        private float _renderedHeat = -1f;
+        private float _renderedLamp = -1f;
+        private float _cameraReveal = -1f;
+        private float _cameraHeat = -1f;
         private Quaternion _azimuth = Quaternion.identity;
         private float _wheelRate;
         private float _displayAge;
@@ -52,12 +57,14 @@ namespace AfterFiring.StudioUnity
 
         private void Awake()
         {
-            _clayProperties = new MaterialPropertyBlock();
-            _stageProperties = new MaterialPropertyBlock();
-            _lampProperties = new MaterialPropertyBlock();
+            _clayMaterial = _clayRenderer.material;
+            _stageMaterial = _sweep.material;
+            _lampMaterial = _wheelLamp.material;
             _shapeSeat = _shape.transform.localPosition;
             _stageTop = PaletteTop(0);
             _stageBottom = PaletteBottom(0);
+            _stageMaterial.SetColor(_topTintProperty, _stageTop);
+            _stageMaterial.SetColor(_bottomTintProperty, _stageBottom);
         }
 
         private void Update()
@@ -79,6 +86,10 @@ namespace AfterFiring.StudioUnity
             {
                 Destroy(_coating);
             }
+
+            Destroy(_clayMaterial);
+            Destroy(_stageMaterial);
+            Destroy(_lampMaterial);
         }
 
         [Inject]
@@ -103,6 +114,11 @@ namespace AfterFiring.StudioUnity
             _sound = sound;
         }
 
+        public void SetHeatDisplay(StudioHeatDisplay display)
+        {
+            _heatDisplay = display;
+        }
+
         public void SetUp(int width, int height)
         {
             _coating = new Texture2D(width, height, TextureFormat.RGB24, false, true);
@@ -113,8 +129,7 @@ namespace AfterFiring.StudioUnity
             _pixels = new byte[width * height * 3];
             _coating.LoadRawTextureData(_pixels);
             _coating.Apply(false);
-            _clayProperties.SetTexture(_coatingProperty, _coating);
-            _clayRenderer.SetPropertyBlock(_clayProperties);
+            _clayMaterial.SetTexture(_coatingProperty, _coating);
         }
 
         public void Render(StudioFrame frame)
@@ -161,99 +176,13 @@ namespace AfterFiring.StudioUnity
             }
 
             _wheelRate = Mathf.MoveTowards(_wheelRate, targetRate, 640f * seconds);
-            _azimuth *= Quaternion.Euler(0f, _wheelRate * seconds, 0f);
-            _wheelHead.localRotation = _azimuth;
+            if (_wheelRate > 0f)
+            {
+                _azimuth *= Quaternion.Euler(0f, _wheelRate * seconds, 0f);
+                _wheelHead.localRotation = _azimuth;
+            }
+
             _sound.SetWheelMotion(_wheelRate / MaximumWheelRate, _frame.Phase == StudioPhase.Painting);
-        }
-
-        private void UpdateStudioLook(float seconds)
-        {
-            _displayAge += seconds;
-            _seatAge = Mathf.Min(0.45f, _seatAge + seconds);
-            bool isFired = _frame.Phase == StudioPhase.Result || _frame.Phase == StudioPhase.Complete;
-            bool isHeating = _frame.Phase == StudioPhase.Firing;
-            float heat = 0f;
-            float firingTint = 0f;
-            if (isHeating)
-            {
-                heat = _frame.Heat01;
-                firingTint = Mathf.Sin(heat * Mathf.PI);
-            }
-            else if (isFired)
-            {
-                heat = 1f;
-            }
-
-            float fired = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.52f, 0.97f, heat));
-            _clayProperties.SetFloat(_heatProperty, heat);
-            _clayProperties.SetFloat(_firedProperty, fired);
-            _clayRenderer.SetPropertyBlock(_clayProperties);
-
-            Color hue = new Color32(246, 165, 109, 255);
-            Color top = Color.Lerp(PaletteTop(_frame.OrderIndex), hue, firingTint * 0.52f);
-            Color bottom = Color.Lerp(PaletteBottom(_frame.OrderIndex), hue, firingTint * 0.25f);
-            float fade = 1f - Mathf.Exp(-seconds * 4f);
-            _stageTop = Color.Lerp(_stageTop, top, fade);
-            _stageBottom = Color.Lerp(_stageBottom, bottom, fade);
-            _stageProperties.SetColor(_topTintProperty, _stageTop);
-            _stageProperties.SetColor(_bottomTintProperty, _stageBottom);
-            _sweep.SetPropertyBlock(_stageProperties);
-            _lampProperties.SetColor(_baseColorProperty, Color.Lerp(new Color32(243, 211, 140, 255), hue, firingTint));
-            _wheelLamp.SetPropertyBlock(_lampProperties);
-            UpdateCamera(isFired, isHeating);
-        }
-
-        private void UpdateCamera(bool isFired, bool isHeating)
-        {
-            float reveal = 0f;
-            if (isFired)
-            {
-                reveal = Mathf.SmoothStep(0f, 1f, _displayAge / DisplayDuration);
-            }
-
-            float warmIn = 0f;
-            if (isHeating)
-            {
-                warmIn = Mathf.Sin(_frame.Heat01 * Mathf.PI) * 0.13f;
-            }
-
-            Vector3 offset = new Vector3(0f, RestingElevation + reveal * 0.34f, -RestingDistance);
-            Vector3 focus = new Vector3(0f, FocusHeight, 0f);
-            _camera.transform.position = focus + Quaternion.Euler(0f, -27f * reveal, 0f) * offset;
-            _camera.transform.LookAt(focus);
-            _camera.orthographicSize = 1.92f - warmIn - 0.18f * reveal;
-            float settle = 1f - Mathf.SmoothStep(0f, 1f, _seatAge / 0.45f);
-            _shape.transform.localPosition = _shapeSeat + Vector3.up * (settle * settle * 0.085f);
-        }
-
-        private static Color PaletteTop(int order)
-        {
-            switch (order)
-            {
-                case 1:
-                    return new Color32(241, 220, 150, 255);
-
-                case 2:
-                    return new Color32(186, 168, 218, 255);
-
-                default:
-                    return new Color32(196, 177, 225, 255);
-            }
-        }
-
-        private static Color PaletteBottom(int order)
-        {
-            switch (order)
-            {
-                case 1:
-                    return new Color32(251, 234, 181, 255);
-
-                case 2:
-                    return new Color32(225, 205, 235, 255);
-
-                default:
-                    return new Color32(239, 211, 221, 255);
-            }
         }
     }
 }

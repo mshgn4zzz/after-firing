@@ -44,15 +44,20 @@ Shader "After Firing/Studio Sweep"
 
             half4 Fragment(Varyings input) : SV_Target
             {
-                float2 floor = input.floorXZ;
-                half depth = smoothstep(-3.8, 6.0, floor.y + 0.18 * floor.x);
-                half3 tint = lerp(_BottomTint.rgb, _TopTint.rgb, depth);
-                float2 key = (floor - float2(-1.5, 0.0)) * float2(0.23, 0.15);
-                half light = exp2(-dot(key, key) * 2.4) * 0.13;
-                float2 penumbra = (floor - float2(0.46, 0.57)) * float2(0.56, 0.42);
-                half shadow = exp2(-dot(penumbra, penumbra) * 2.8) * 0.21;
-                half contact = 1.0 - smoothstep(0.95, 1.48, length(floor));
-                half3 color = tint * (1.0 - shadow - contact * 0.22) + light * half3(0.74, 0.66, 0.58);
+                float2 surface = input.floorXZ;
+                half sweep = smoothstep(-3.9, 8.3, surface.y + 0.17 * surface.x);
+                half3 tint = lerp(_BottomTint.rgb, _TopTint.rgb, sweep);
+
+                float2 key = (surface - float2(-1.6, -0.25)) * float2(0.26, 0.17);
+                half light = exp2(-dot(key, key) * 2.15);
+                float2 penumbra = (surface - float2(0.51, 0.68)) * float2(0.57, 0.45);
+                half shadow = exp2(-dot(penumbra, penumbra) * 2.35);
+                half contact = 1.0h - smoothstep(1.12, 2.36, dot(surface, surface));
+
+                half haze = smoothstep(-0.8, 24.0, surface.y) * 0.085h;
+                half3 bounced = lerp(tint, _BottomTint.rgb, haze);
+                half3 color = bounced * (0.92h + light * 0.13h - shadow * 0.16h - contact * 0.19h)
+                    + light * half3(0.031h, 0.023h, 0.015h);
                 return half4(color, 1.0);
             }
             ENDHLSL

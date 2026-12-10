@@ -66,6 +66,55 @@ namespace AfterFiring.Editor
             return mesh;
         }
 
+        public static Mesh CreateScale(string name, float height)
+        {
+            const int MarkCount = 32;
+            const float Radius = 1.20f;
+            const float HalfWidth = 0.005f;
+            Vector3[] vertices = new Vector3[MarkCount * 4];
+            Vector3[] normals = new Vector3[vertices.Length];
+            int[] indices = new int[MarkCount * 6];
+            for (int mark = 0; mark < MarkCount; mark++)
+            {
+                float angle = 2f * Mathf.PI * mark / MarkCount;
+                float halfLength = 0.021f;
+                if (mark % 4 == 0)
+                {
+                    halfLength = 0.042f;
+                }
+
+                Vector3 radial = new Vector3(Mathf.Sin(angle), 0f, Mathf.Cos(angle));
+                Vector3 side = new Vector3(radial.z, 0f, -radial.x) * HalfWidth;
+                Vector3 length = radial * halfLength;
+                Vector3 center = radial * Radius + Vector3.up * height;
+                int vertex = mark * 4;
+                vertices[vertex] = center - side + length;
+                vertices[vertex + 1] = center + side + length;
+                vertices[vertex + 2] = center - side - length;
+                vertices[vertex + 3] = center + side - length;
+                for (int offset = 0; offset < 4; offset++)
+                {
+                    normals[vertex + offset] = Vector3.up;
+                }
+
+                int index = mark * 6;
+                indices[index] = vertex;
+                indices[index + 1] = vertex + 1;
+                indices[index + 2] = vertex + 2;
+                indices[index + 3] = vertex + 2;
+                indices[index + 4] = vertex + 1;
+                indices[index + 5] = vertex + 3;
+            }
+
+            Mesh mesh = new Mesh();
+            mesh.name = name;
+            mesh.vertices = vertices;
+            mesh.normals = normals;
+            mesh.triangles = indices;
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
         private static Vector2 ProfileNormal(Vector2[] profile, int ring)
         {
             int before = Mathf.Max(0, ring - 1);

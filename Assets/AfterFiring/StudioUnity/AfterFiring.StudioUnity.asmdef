@@ -6,6 +6,7 @@
         "AfterFiring.Application",
         "Unity.InputSystem",
         "Unity.ugui",
+        "Unity.RenderPipelines.Core.Runtime",
         "VContainer"
     ]
 }

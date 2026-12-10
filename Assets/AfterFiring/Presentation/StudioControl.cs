@@ -33,8 +33,14 @@ namespace AfterFiring.Presentation
                 target = PressScale;
             }
 
+            float current = _visual.localScale.x;
+            if (Mathf.Abs(current - target) < 0.001f)
+            {
+                return;
+            }
+
             float response = 1f - Mathf.Exp(-Time.deltaTime * PressSpeed);
-            float scale = Mathf.Lerp(_visual.localScale.x, target, response);
+            float scale = Mathf.Lerp(current, target, response);
             _visual.localScale = Vector3.one * scale;
         }
 

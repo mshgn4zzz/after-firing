@@ -8,12 +8,13 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
 namespace AfterFiring.Editor
 {
-    public static class StudioAuthoring
+    public static partial class StudioAuthoring
     {
         private const string Root = "Assets/AfterFiring";
         private const string Art = Root + "/Art";
@@ -27,6 +28,7 @@ namespace AfterFiring.Editor
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             Camera camera = CreateCamera();
             CreateLighting();
+            StudioHeatDisplay heat = BuildStudioLook();
 
             MeshRenderer sweep = CreateBackdrop();
             Transform wheel = CreateWheel(out MeshRenderer lamp);
@@ -44,6 +46,7 @@ namespace AfterFiring.Editor
             StudioSound sound = CreateSound(workshop.transform);
             StudioSurface surface = workshop.AddComponent<StudioSurface>();
             surface.Configure(camera, wheel, vessel, collider, clay, sweep, lamp, cursor, vessels, sound);
+            surface.SetHeatDisplay(heat);
             StudioScope scope = workshop.AddComponent<StudioScope>();
             scope.SetUp(hud, surface, sound);
 
@@ -73,6 +76,8 @@ namespace AfterFiring.Editor
             camera.transform.LookAt(new Vector3(0f, 1.27f, 0f));
             camera.stereoTargetEye = StereoTargetEyeMask.None;
             camera.allowMSAA = true;
+            camera.allowHDR = true;
+            camera.GetUniversalAdditionalCameraData().renderPostProcessing = true;
             anchor.AddComponent<AudioListener>();
             return camera;
         }
@@ -145,54 +150,45 @@ namespace AfterFiring.Editor
 
         private static void AddWheelTicks(Transform parent, Material material)
         {
-            const int MarkCount = 32;
-            for (int index = 0; index < MarkCount; index++)
-            {
-                float angle = 2f * Mathf.PI * index / MarkCount;
-                float length = 0.042f;
-                if (index % 4 == 0)
-                {
-                    length = 0.084f;
-                }
-
-                GameObject tick = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                tick.name = "Index mark";
-                tick.transform.SetParent(parent, false);
-                tick.transform.localPosition = new Vector3(Mathf.Sin(angle), 0f, Mathf.Cos(angle)) * 1.20f;
-                tick.transform.localPosition += Vector3.up * (DeckHeight + 0.001f);
-                tick.transform.localRotation = Quaternion.Euler(0f, angle * Mathf.Rad2Deg, 0f);
-                tick.transform.localScale = new Vector3(0.010f, 0.002f, length);
-                Object.DestroyImmediate(tick.GetComponent<Collider>());
-                MeshRenderer renderer = tick.GetComponent<MeshRenderer>();
-                renderer.sharedMaterial = material;
-                renderer.shadowCastingMode = ShadowCastingMode.Off;
-                renderer.receiveShadows = false;
-            }
+            const string Label = "Engraved wheel scale";
+            Mesh mesh = SaveWheelMesh(StudioWheelMesh.CreateScale(Label, DeckHeight + 0.001f), Label);
+            MeshRenderer renderer = AddWheelMesh(parent, Label, mesh, material);
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
         }
 
         private static void AddWheelPart(Transform parent, string label, Material material, float radius, float bottom,
             float top, float bevel)
         {
             Mesh authored = StudioWheelMesh.Create(label, radius, bottom, top, bevel);
-            string path = Art + "/Meshes/" + label.Replace(' ', '-') + ".asset";
-            Mesh mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-            if (mesh == null)
-            {
-                AssetDatabase.CreateAsset(authored, path);
-                mesh = authored;
-            }
-            else
-            {
-                EditorUtility.CopySerialized(authored, mesh);
-                Object.DestroyImmediate(authored);
-            }
+            Mesh mesh = SaveWheelMesh(authored, label);
+            MeshRenderer renderer = AddWheelMesh(parent, label, mesh, material);
+            renderer.receiveShadows = true;
+        }
 
+        private static MeshRenderer AddWheelMesh(Transform parent, string label, Mesh mesh, Material material)
+        {
             GameObject part = new GameObject(label);
             part.transform.SetParent(parent, false);
             part.AddComponent<MeshFilter>().sharedMesh = mesh;
             MeshRenderer renderer = part.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = material;
-            renderer.receiveShadows = true;
+            return renderer;
+        }
+
+        private static Mesh SaveWheelMesh(Mesh authored, string label)
+        {
+            string path = Art + "/Meshes/" + label.Replace(' ', '-') + ".asset";
+            Mesh mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (mesh == null)
+            {
+                AssetDatabase.CreateAsset(authored, path);
+                return authored;
+            }
+
+            EditorUtility.CopySerialized(authored, mesh);
+            Object.DestroyImmediate(authored);
+            return mesh;
         }
 
         private static Mesh[] ReadVessels()

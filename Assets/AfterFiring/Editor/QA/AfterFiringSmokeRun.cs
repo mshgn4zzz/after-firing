@@ -66,7 +66,7 @@ namespace AfterFiring.Editor.QA
                         InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
                     _mouse = InputSystem.AddDevice<Mouse>();
                     _touch = InputSystem.AddDevice<Touchscreen>();
-                    StudioScope scope = Object.FindFirstObjectByType<StudioScope>();
+                    StudioScope scope = Object.FindAnyObjectByType<StudioScope>();
                     _studio = scope.Container.Resolve<StudioSession>();
                     _steps.Push(Exercise());
                 }
@@ -114,6 +114,7 @@ namespace AfterFiring.Editor.QA
             yield return Wait(45);
             Require(_studio.GetFrame().Phase == StudioPhase.Cover, "The studio must open at the cover.");
             Capture("01-cover");
+            yield return Wait(2);
             Click("Begin order");
             yield return Wait(45);
             Capture("02-clay");
@@ -152,6 +153,7 @@ namespace AfterFiring.Editor.QA
                 if (order == 0)
                 {
                     Capture("03-chalk");
+                    yield return Wait(2);
                 }
 
                 Click("Fire vessel");
@@ -167,6 +169,7 @@ namespace AfterFiring.Editor.QA
                 Require(frame.Phase == StudioPhase.Result && frame.Result.Score >= 64 && frame.Result.Mix01 > 0.10f,
                     $"Form {brief.Form} did not recognize the glazed band. Score {frame.Result.Score}");
                 Capture("05-fired-" + brief.Form.ToString().ToLowerInvariant());
+                yield return Wait(2);
                 Debug.Log($"PASS After Firing {brief.Form}: {frame.Result.Score}/100, rim {frame.Result.Rim01:F2}, " +
                     $"band {frame.Result.Band01:F2}, mix {frame.Result.Mix01:F2}, runs {frame.Result.Runs01:F2}.");
                 Click("Next order");
@@ -257,7 +260,7 @@ namespace AfterFiring.Editor.QA
 
         private void SetWheel(float value)
         {
-            StudioRange range = Object.FindFirstObjectByType<StudioRange>();
+            StudioRange range = Object.FindAnyObjectByType<StudioRange>();
             PointerEventData pointer = PointAt(range.GetComponent<RectTransform>(), Mathf.Lerp(0.0001f, 0.9999f, value));
             ExecuteEvents.Execute(range.gameObject, pointer, ExecuteEvents.pointerDownHandler);
             ExecuteEvents.Execute(range.gameObject, pointer, ExecuteEvents.pointerUpHandler);
@@ -271,7 +274,9 @@ namespace AfterFiring.Editor.QA
             pointer.button = PointerEventData.InputButton.Left;
             pointer.position = RectTransformUtility.WorldToScreenPoint(null, target.TransformPoint(local));
             EventSystem.current.RaycastAll(pointer, _hits);
-            Require(_hits.Count > 0 && _hits[0].gameObject == target.gameObject, $"Pointer missed {target.name}.");
+            Require(_hits.Count > 0, $"No hit at {target.name} coordinate {pointer.position}.");
+            GameObject hit = ExecuteEvents.GetEventHandler<IPointerDownHandler>(_hits[0].gameObject);
+            Require(hit == target.gameObject, $"Pointer at {target.name} landed on {_hits[0].gameObject.name}.");
             return pointer;
         }
 

@@ -18,6 +18,8 @@ namespace AfterFiring.Editor.QA
             RenderTexture target = RenderTexture.GetTemporary(Width, Height, DepthBits, RenderTextureFormat.ARGB32);
             Texture2D image = new Texture2D(Width, Height, TextureFormat.RGB24, false);
             RenderTexture previousTarget = RenderTexture.active;
+            RenderTexture previousCameraTarget = camera.targetTexture;
+            camera.targetTexture = target;
             Dictionary<Canvas, float> overlays = MoveOverlaysToCamera(camera);
 
             try
@@ -38,7 +40,9 @@ namespace AfterFiring.Editor.QA
             }
             finally
             {
+                camera.targetTexture = previousCameraTarget;
                 RestoreOverlays(overlays);
+                Canvas.ForceUpdateCanvases();
                 RenderTexture.active = previousTarget;
                 RenderTexture.ReleaseTemporary(target);
                 Object.DestroyImmediate(image);

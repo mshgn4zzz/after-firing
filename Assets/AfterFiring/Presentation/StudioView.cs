@@ -12,19 +12,19 @@ namespace AfterFiring.Presentation
         private const float PageWidth = 1280f;
         private const float PageHeight = 720f;
         private const float TransitionSeconds = 0.30f;
-        private const float MeterWidth = 191f;
+        private const float MeterWidth = 197f;
 
         private readonly Color _ink = new Color32(54, 35, 57, 255);
         private readonly Color _secondary = new Color32(102, 75, 100, 255);
-        private readonly Color _paper = new Color32(255, 246, 231, 228);
         private readonly Color _accent = new Color32(101, 63, 117, 255);
-        private readonly Color _buttonText = new Color32(255, 250, 241, 255);
+        private readonly Color _enamelText = new Color32(255, 246, 233, 255);
         private readonly Color _line = new Color32(120, 83, 123, 80);
         private readonly List<StudioControl> _controls = new List<StudioControl>();
         private readonly GlazeChip[] _chips = new GlazeChip[3];
         private readonly RectTransform[] _meterBars = new RectTransform[3];
         private readonly UnityEngine.UI.Text[] _meterNumbers = new UnityEngine.UI.Text[3];
 
+        private Texture2D _transfers;
         private Font _displayFont;
         private Font _textFont;
         private RectTransform _safeArea;
@@ -35,12 +35,12 @@ namespace AfterFiring.Presentation
         private RectTransform _painting;
         private RectTransform _firing;
         private RectTransform _result;
-        private CanvasGroup _paperGroup;
+        private CanvasGroup _phaseGroup;
         private OrderSketch _sketch;
         private StudioRange _speed;
         private StudioControl _clear;
         private StudioControl _fire;
-        private UnityEngine.UI.Image _fireFace;
+        private EnamelPlate _fireFace;
         private UnityEngine.UI.Text _title;
         private UnityEngine.UI.Text _lead;
         private UnityEngine.UI.Text _beginText;
@@ -53,11 +53,13 @@ namespace AfterFiring.Presentation
         private UnityEngine.UI.Text _resultNumber;
         private UnityEngine.UI.Text _resultNote;
         private UnityEngine.UI.Text _nextText;
-        private RectTransform _heat;
+        private UnityEngine.UI.Text _heatValue;
+        private KilnDial _heatDial;
         private StudioFrame _frame;
         private Rect _lastArea;
         private Vector2 _lastSize;
         private float _transitionAge;
+        private int _heatPercent = -1;
         private bool _isReady;
         private bool _hasFrame;
 
@@ -65,11 +67,12 @@ namespace AfterFiring.Presentation
 
         private void Awake()
         {
+            _transfers = Resources.Load<Texture2D>("AfterFiringHud/WorkshopTransfers");
             _displayFont = Resources.Load<Font>("AfterFiringFonts/CormorantGaramond-SemiBold");
             _textFont = Resources.Load<Font>("AfterFiringFonts/GolosText-Medium");
-            if (_displayFont == null || _textFont == null)
+            if (_transfers == null || _displayFont == null || _textFont == null)
             {
-                Debug.LogError("After Firing requires its two licensed HUD fonts.", this);
+                Debug.LogError("After Firing requires the sample atlas and two HUD fonts.", this);
                 return;
             }
 
@@ -86,10 +89,15 @@ namespace AfterFiring.Presentation
             }
 
             FitSafeArea();
+            if (_transitionAge >= TransitionSeconds)
+            {
+                return;
+            }
+
             _transitionAge = Mathf.Min(TransitionSeconds, _transitionAge + Time.deltaTime);
             float easing = Mathf.SmoothStep(0f, 1f, _transitionAge / TransitionSeconds);
-            _paperGroup.alpha = Mathf.Lerp(0.67f, 1f, easing);
-            _paperGroup.transform.localPosition = new Vector3(0f, -6f * (1f - easing), 0f);
+            _phaseGroup.alpha = Mathf.Lerp(0.67f, 1f, easing);
+            _phaseGroup.transform.localPosition = new Vector3(0f, -6f * (1f - easing), 0f);
         }
 
         private void OnDestroy()
@@ -157,6 +165,15 @@ namespace AfterFiring.Presentation
 
             GlazeOrder order = frame.Order;
             _orderCounter.text = $"Заказ {frame.OrderIndex + 1} из {frame.OrderCount}";
+            int titleSize = 43;
+            if (order.Form == VesselForm.Vase)
+            {
+                titleSize = 36;
+            }
+
+            _orderTitle.fontSize = titleSize;
+            _orderTitle.resizeTextMinSize = Mathf.FloorToInt(titleSize * 0.81f);
+            _orderTitle.resizeTextMaxSize = titleSize;
             _orderTitle.text = order.Title;
             _brief.text = order.Brief;
             _sketch.SetOrder(order);
@@ -208,10 +225,10 @@ namespace AfterFiring.Presentation
             {
                 _fire.SetAvailable(frame.IsPainted);
                 _clear.gameObject.SetActive(frame.IsPainted);
-                _fireFace.color = _accent;
+                _fireFace.color = Color.white;
                 if (frame.IsPainted == false)
                 {
-                    _fireFace.color = new Color32(129, 104, 132, 255);
+                    _fireFace.color = new Color32(178, 153, 183, 199);
                 }
             }
 
@@ -224,7 +241,14 @@ namespace AfterFiring.Presentation
 
         private void RenderFiring(float heat)
         {
-            _heat.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, MeterWidth * Mathf.Clamp01(heat));
+            int percent = Mathf.RoundToInt(Mathf.Clamp01(heat) * 100f);
+            if (percent != _heatPercent)
+            {
+                _heatPercent = percent;
+                _heatValue.text = $"{percent}%";
+                _heatDial.SetLevel(percent / 100f);
+            }
+
             string label = "Печь набирает жар";
             if (heat >= 0.37f)
             {

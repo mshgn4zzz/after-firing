@@ -1,0 +1,11 @@
+{
+    "name": "AfterFiring.StudioUnity",
+    "rootNamespace": "AfterFiring.StudioUnity",
+    "references": [
+        "AfterFiring.Domain",
+        "AfterFiring.Application",
+        "Unity.InputSystem",
+        "Unity.ugui",
+        "VContainer"
+    ]
+}

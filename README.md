@@ -2,6 +2,8 @@
 
 Мобильная игра о росписи посуды. Выберите глазурь, повторите узор с образца и отправьте изделие в печь. За выполненные заказы начисляются игровые монеты.
 
+[Геймплей, 31 с](Portfolio/Kwork/After-Firing.mp4?raw=true) · [Тизер, 14 с](Portfolio/Kwork/After-Firing-Short.mp4?raw=true) · [Скриншоты и обложки](Portfolio/)
+
 <p>
   <img src="Docs/Images/01-cover.jpg" alt="Начальный экран" width="270">
   <img src="Docs/Images/03-pitcher.jpg" alt="Кувшин с цветами" width="270">

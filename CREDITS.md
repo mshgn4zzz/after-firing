@@ -14,3 +14,4 @@
 - [Pacifico](https://github.com/google/fonts/tree/main/ofl/pacifico) и [Shantell Sans](https://github.com/google/fonts/tree/main/ofl/shantellsans) распространяются по SIL Open Font License 1.1. [Начертания и лицензии](Assets/AfterFiring/Art/Hud/Licenses/Sources.md).
 - [Монета, инструменты и контуры глазури](Docs/Art) нарисованы в SVG для игры. В рабочей сцене используются растровые атласы из этих исходников.
 - [Слои росписи сервизов](Assets/AfterFiring/Art/Hud/Resources/Tableware) подготовлены для этой игры. Шейдеры Unity совмещают их со штрихами игрока, текстурой черепка и бликами глазури.
+- Музыка в [роликах](Portfolio/) — [Bossa Town](https://opengameart.org/content/bossa-town) от Karate Studios, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.ru). [Запись геймплея, монтаж и источники звука](Portfolio/Kwork/Credits.txt).

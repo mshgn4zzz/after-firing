@@ -17,3 +17,5 @@ sysinfo.txt
 mono_crash*
 /Tests/**/bin/
 /Tests/**/obj/
+/Portfolio/Source/
+/Portfolio/After-Firing-Kwork.zip

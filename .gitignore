@@ -15,7 +15,8 @@
 *.user
 sysinfo.txt
 mono_crash*
-/Tests/**/bin/
-/Tests/**/obj/
-/Portfolio/Source/
-/Portfolio/After-Firing-Kwork.zip
+/Portfolio/
+/Docs/
+/Tests/
+/Assets/AfterFiring/Editor/QA/
+/Assets/AfterFiring/Editor/QA.meta

@@ -9,7 +9,7 @@ namespace AfterFiring.Editor
 {
     public static partial class StudioAuthoring
     {
-        private const string TransferPath = Art + "/Hud/Resources/AfterFiringHud/WorkshopTransfers.png";
+        private const string TransferPath = Art + "/Textures/UI/WorkshopTransfers.png";
         private const string GlowAssetPath = Art + "/Textures/Kiln Glow.asset";
 
         private static StudioHeatDisplay BuildStudioLook()
@@ -156,7 +156,7 @@ namespace AfterFiring.Editor
 
         private static VolumeProfile ReadProfile(string name)
         {
-            string path = Art + "/" + name + ".asset";
+            string path = Art + "/Profiles/" + name + ".asset";
             VolumeProfile profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path);
             if (profile == null)
             {

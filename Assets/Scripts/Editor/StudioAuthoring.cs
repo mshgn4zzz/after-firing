@@ -17,8 +17,7 @@ namespace AfterFiring.Editor
 {
     public static partial class StudioAuthoring
     {
-        private const string Root = "Assets/AfterFiring";
-        private const string Art = Root + "/Art";
+        private const string Art = "Assets/Resources";
         private const string ScenePath = StudioPreview.ScenePath;
         private const float DeckHeight = 0.53f;
 
@@ -242,21 +241,21 @@ namespace AfterFiring.Editor
             GameObject node = new GameObject("Recorded workshop and guitar");
             node.transform.SetParent(root, false);
             StudioSound sound = node.AddComponent<StudioSound>();
-            AudioSource guitar = AddLoop(node, "Romanza.ogg");
-            AudioSource wheel = AddLoop(node, "Wheel.wav");
-            AudioSource glaze = AddLoop(node, "Brush.wav");
+            AudioSource guitar = AddLoop(node, "Music/Romanza.ogg");
+            AudioSource wheel = AddLoop(node, "Effects/Wheel.wav");
+            AudioSource glaze = AddLoop(node, "Effects/Brush.wav");
             AudioSource cues = node.AddComponent<AudioSource>();
             cues.playOnAwake = false;
             sound.SetUp(guitar, wheel, glaze, cues,
-                RequireAsset<AudioClip>(Art + "/Audio/Kiln.wav"),
-                RequireAsset<AudioClip>(Art + "/Audio/Cup.wav"),
-                RequireAsset<AudioClip>(Art + "/Audio/Breakers.ogg"));
+                RequireAsset<AudioClip>(Art + "/Audio/Effects/Kiln.wav"),
+                RequireAsset<AudioClip>(Art + "/Audio/Effects/Cup.wav"),
+                RequireAsset<AudioClip>(Art + "/Audio/Ambience/Breakers.ogg"));
             return sound;
         }
 
         private static AudioSource AddLoop(GameObject root, string filename)
         {
-            GameObject node = new GameObject(filename);
+            GameObject node = new GameObject(System.IO.Path.GetFileName(filename));
             node.transform.SetParent(root.transform, false);
             AudioSource source = node.AddComponent<AudioSource>();
             source.clip = RequireAsset<AudioClip>(Art + "/Audio/" + filename);

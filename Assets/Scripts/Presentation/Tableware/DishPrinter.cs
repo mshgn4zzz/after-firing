@@ -46,7 +46,7 @@ namespace AfterFiring.Presentation
 
             _palette = palette;
 
-            Shader shader = Resources.Load<Shader>("Tableware/GlazeTable");
+            Shader shader = Resources.Load<Shader>("Shaders/Tableware/GlazeTable");
 
             if (shader == null || shader.isSupported == false)
             {
@@ -74,7 +74,7 @@ namespace AfterFiring.Presentation
 
         public static Texture2D Load(string name)
         {
-            Texture2D result = Resources.Load<Texture2D>("Tableware/" + name);
+            Texture2D result = Resources.Load<Texture2D>("Textures/Tableware/" + name);
 
             if (result == null)
             {

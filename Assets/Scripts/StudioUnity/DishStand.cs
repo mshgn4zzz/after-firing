@@ -24,7 +24,7 @@ namespace AfterFiring.StudioUnity
 
         public DishStand(Transform wheel, Texture grain, IDishArtwork art)
         {
-            Shader shader = Resources.Load<Shader>("Tableware/Porcelain");
+            Shader shader = Resources.Load<Shader>("Shaders/Tableware/Porcelain");
 
             if (shader == null || shader.isSupported == false)
             {

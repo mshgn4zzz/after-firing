@@ -19,7 +19,7 @@ Shader "After Firing/Glaze Table"
         ZWrite Off
 
         CGINCLUDE
-        #include "GlazeTable.cginc"
+        #include "GlazeLayers.cginc"
         #include "Handwork.cginc"
         ENDCG
 

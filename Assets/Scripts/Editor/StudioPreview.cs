@@ -5,7 +5,7 @@ namespace AfterFiring.Editor
 {
     public static class StudioPreview
     {
-        public const string ScenePath = "Assets/AfterFiring/Scenes/AfterFiring.unity";
+        public const string ScenePath = "Assets/Scenes/AfterFiring.unity";
 
         [InitializeOnLoadMethod]
         private static void Register()

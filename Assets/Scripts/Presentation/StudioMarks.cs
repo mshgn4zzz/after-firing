@@ -30,7 +30,7 @@ namespace AfterFiring.Presentation
 
         public StudioMarks()
         {
-            _art = Resources.Load<Texture2D>("AfterFiringHud/Marks");
+            _art = Resources.Load<Texture2D>("Textures/UI/Marks");
 
             if (_art == null)
             {

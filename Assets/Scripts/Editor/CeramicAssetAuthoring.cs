@@ -5,7 +5,7 @@ namespace AfterFiring.Editor
 {
     public static partial class CeramicAssetAuthoring
     {
-        private const string Art = "Assets/AfterFiring/Art";
+        private const string Art = "Assets/Resources";
 
         [MenuItem("After Firing/Regenerate Ceramic Assets")]
         public static void Generate()

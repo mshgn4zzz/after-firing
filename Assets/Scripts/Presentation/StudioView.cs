@@ -59,12 +59,12 @@ namespace AfterFiring.Presentation
         private void Awake()
         {
             _atlas = new StudioMarks();
-            _transfers = Resources.Load<Texture2D>("AfterFiringHud/Glaze");
-            _coin = Resources.Load<Texture2D>("AfterFiringHud/Coin");
-            _buttonFont = Resources.Load<Font>("AfterFiringFonts/ShantellSans-ExtraBoldBrush");
-            _displayFont = Resources.Load<Font>("AfterFiringFonts/Pacifico-Regular");
-            _textFont = Resources.Load<Font>("AfterFiringFonts/ShantellSans-DemiBoldBrush");
-            Shader swatch = Resources.Load<Shader>("AfterFiringHud/Sample");
+            _transfers = Resources.Load<Texture2D>("Textures/UI/Glaze");
+            _coin = Resources.Load<Texture2D>("Textures/UI/Coin");
+            _buttonFont = Resources.Load<Font>("Fonts/ShantellSans-ExtraBoldBrush");
+            _displayFont = Resources.Load<Font>("Fonts/Pacifico-Regular");
+            _textFont = Resources.Load<Font>("Fonts/ShantellSans-DemiBoldBrush");
+            Shader swatch = Resources.Load<Shader>("Shaders/Sample");
 
             if (_transfers == null || _grain == null || _coin == null || _buttonFont == null ||
                 _displayFont == null || _textFont == null || swatch == null)

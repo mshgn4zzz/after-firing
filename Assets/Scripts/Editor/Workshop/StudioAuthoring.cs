@@ -1,7 +1,6 @@
 using System;
 using AfterFiring.Domain;
 using AfterFiring.Infrastructure;
-using AfterFiring.Presentation;
 using AfterFiring.StudioUnity;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -18,7 +17,6 @@ namespace AfterFiring.Editor
     public static partial class StudioAuthoring
     {
         private const string Art = "Assets/Resources";
-        private const string ScenePath = StudioPreview.ScenePath;
         private const float DeckHeight = 0.53f;
 
         [MenuItem("After Firing/Regenerate the Workshop")]
@@ -38,28 +36,60 @@ namespace AfterFiring.Editor
             collider.sharedMesh = vessels[0];
             LineRenderer cursor = CreateBrushRing();
 
+            StudioSurface surface = new GameObject("Workshop").AddComponent<StudioSurface>();
+            surface.Configure(camera, wheel, vessel, collider, clay, sweep, lamp, cursor, vessels);
+            surface.SetHeatDisplay(heat);
+            SaveScene(scene, StudioScenes.Workshop);
+            CreateSupportScenes();
+        }
+
+        public static void CreateSupportScenes()
+        {
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             GameObject navigation = new GameObject("Touch and pointer navigation");
             navigation.AddComponent<EventSystem>();
             navigation.AddComponent<InputSystemUIInputModule>();
-            StudioView hud = new GameObject("Order desk").AddComponent<StudioView>();
-            hud.SetGrain(RequireAsset<Texture2D>(Art + "/Textures/ClayGrain.png"));
-            GameObject workshop = new GameObject("Workshop");
-            StudioSound sound = CreateSound(workshop.transform);
-            StudioSurface surface = workshop.AddComponent<StudioSurface>();
-            surface.Configure(camera, wheel, vessel, collider, clay, sweep, lamp, cursor, vessels, sound);
-            surface.SetHeatDisplay(heat);
-            StudioScope scope = workshop.AddComponent<StudioScope>();
-            scope.SetUp(hud, surface, sound);
+            var menus = new MenuAuthoring();
+            menus.CreateHud();
+            menus.CreateSettings();
+            SaveScene(scene, StudioScenes.Interface);
 
-            EditorSceneManager.MarkSceneDirty(scene);
-            if (EditorSceneManager.SaveScene(scene, ScenePath) == false)
+            scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            CreateSound();
+            SaveScene(scene, StudioScenes.Audio);
+
+            scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            menus.CreateMainMenu();
+            SaveScene(scene, StudioScenes.Menu);
+
+            scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            menus.CreateShop();
+            SaveScene(scene, StudioScenes.Shop);
+
+            scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            StudioScope scope = new GameObject("Studio entry").AddComponent<StudioScope>();
+            scope.autoRun = false;
+            SaveScene(scene, StudioScenes.Entry);
+            EditorBuildSettings.scenes = new[]
             {
-                throw new InvalidOperationException("The workshop scene could not be saved.");
-            }
-
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+                new EditorBuildSettingsScene(StudioScenes.Entry, true),
+                new EditorBuildSettingsScene(StudioScenes.Menu, true),
+                new EditorBuildSettingsScene(StudioScenes.Workshop, true),
+                new EditorBuildSettingsScene(StudioScenes.Shop, true),
+                new EditorBuildSettingsScene(StudioScenes.Interface, true),
+                new EditorBuildSettingsScene(StudioScenes.Audio, true)
+            };
             AssetDatabase.SaveAssets();
-            Debug.Log("After Firing workshop scene authored successfully.");
+        }
+
+        private static void SaveScene(Scene scene, string path)
+        {
+            EditorSceneManager.MarkSceneDirty(scene);
+
+            if (EditorSceneManager.SaveScene(scene, path) == false)
+            {
+                throw new InvalidOperationException($"Could not save {path}.");
+            }
         }
 
         private static Camera CreateCamera()
@@ -236,28 +266,33 @@ namespace AfterFiring.Editor
             return line;
         }
 
-        private static StudioSound CreateSound(Transform root)
+        private static void CreateSound()
         {
             GameObject node = new GameObject("Recorded workshop and guitar");
-            node.transform.SetParent(root, false);
             StudioSound sound = node.AddComponent<StudioSound>();
             AudioSource guitar = AddLoop(node, "Music/Romanza.ogg");
             AudioSource wheel = AddLoop(node, "Effects/Wheel.wav");
             AudioSource glaze = AddLoop(node, "Effects/Brush.wav");
-            AudioSource cues = node.AddComponent<AudioSource>();
-            cues.playOnAwake = false;
+            AudioSource cues = AddChannel(node, "Firing and delivery");
+            AudioSource shore = AddLoop(node, "Ambience/Breakers.ogg");
+            AudioSource buttons = AddChannel(node, "Interface");
             sound.SetUp(guitar, wheel, glaze, cues,
                 RequireAsset<AudioClip>(Art + "/Audio/Effects/Kiln.wav"),
-                RequireAsset<AudioClip>(Art + "/Audio/Effects/Cup.wav"),
-                RequireAsset<AudioClip>(Art + "/Audio/Ambience/Breakers.ogg"));
-            return sound;
+                RequireAsset<AudioClip>(Art + "/Audio/Effects/Cup.wav"), shore, buttons);
+        }
+
+        private static AudioSource AddChannel(GameObject root, string name)
+        {
+            GameObject node = new GameObject(name);
+            node.transform.SetParent(root.transform, false);
+            AudioSource source = node.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            return source;
         }
 
         private static AudioSource AddLoop(GameObject root, string filename)
         {
-            GameObject node = new GameObject(System.IO.Path.GetFileName(filename));
-            node.transform.SetParent(root.transform, false);
-            AudioSource source = node.AddComponent<AudioSource>();
+            AudioSource source = AddChannel(root, System.IO.Path.GetFileName(filename));
             source.clip = RequireAsset<AudioClip>(Art + "/Audio/" + filename);
             source.loop = true;
             source.playOnAwake = true;

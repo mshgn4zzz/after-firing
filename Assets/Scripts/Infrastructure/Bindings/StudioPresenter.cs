@@ -9,9 +9,9 @@ namespace AfterFiring.Infrastructure
     public class StudioPresenter : IStartable, ITickable, IDisposable
     {
         private readonly StudioSession _session;
-        private readonly IStudioView _view;
+        private readonly IStudioView[] _views;
         private readonly IStudioSurface _surface;
-        private readonly IStudioFeedback[] _feedback;
+        private readonly IStudioAudio _audio;
         private readonly StudioHaptics _touch = new StudioHaptics();
         private readonly Subject<StudioFrame> _frames = new Subject<StudioFrame>();
         private readonly CompositeDisposable _bindings = new CompositeDisposable();
@@ -19,28 +19,28 @@ namespace AfterFiring.Infrastructure
         private int _frameVersion = -1;
         private int _coatingVersion = -1;
 
-        public StudioPresenter(StudioSession session, IStudioView view, IStudioSurface surface,
-            IStudioFeedback[] feedback)
+        public StudioPresenter(StudioSession session, IStudioView[] views, IStudioSurface surface,
+            IStudioAudio audio)
         {
             _session = session;
-            _view = view;
+            _views = views;
             _surface = surface;
-            _feedback = feedback;
+            _audio = audio;
         }
 
         public void Start()
         {
-            _view.Requested += OnRequested;
             _surface.SetUp(_session.Coating.Width, _session.Coating.Height);
-            _bindings.Add(_frames.Subscribe(_view.Render));
-            _bindings.Add(_frames.Subscribe(_surface.Render));
-            _bindings.Add(_frames.Subscribe(_touch.Render));
 
-            foreach (IStudioFeedback feedback in _feedback)
+            foreach (IStudioView view in _views)
             {
-                _bindings.Add(_frames.Subscribe(feedback.Render));
+                view.Requested += OnRequested;
+                _bindings.Add(_frames.Subscribe(view.Render));
             }
 
+            _bindings.Add(_frames.Subscribe(_surface.Render));
+            _bindings.Add(_frames.Subscribe(_touch.Render));
+            _bindings.Add(_frames.Subscribe(_audio.Render));
             Refresh();
         }
 
@@ -52,7 +52,11 @@ namespace AfterFiring.Infrastructure
 
         public void Dispose()
         {
-            _view.Requested -= OnRequested;
+            foreach (IStudioView view in _views)
+            {
+                view.Requested -= OnRequested;
+            }
+
             _bindings.Dispose();
             _frames.Dispose();
             _touch.Dispose();

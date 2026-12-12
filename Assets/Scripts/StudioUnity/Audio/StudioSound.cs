@@ -4,22 +4,24 @@ using UnityEngine;
 namespace AfterFiring.StudioUnity
 {
     [DisallowMultipleComponent]
-    public class StudioSound : MonoBehaviour, IStudioFeedback
+    public class StudioSound : MonoBehaviour, IStudioAudio
     {
-        private const float GuitarVolume = 0.21f;
-        private const float ShoreVolume = 0.020f;
-        private const float PreviewVolume = 0.26f;
+        [Header("Music and ambience")] [SerializeField] private AudioSource _guitar;
+        [SerializeField] private AudioSource _shore;
+        [SerializeField] [Range(0f, 1f)] private float _musicGain = 0.21f;
+        [SerializeField] [Range(0f, 1f)] private float _shoreGain = 0.020f;
 
-        [SerializeField] private AudioSource _guitar;
-        [SerializeField] private AudioSource _wheel;
+        [Header("Workshop")] [SerializeField] private AudioSource _wheel;
         [SerializeField] private AudioSource _brush;
         [SerializeField] private AudioSource _signals;
         [SerializeField] private AudioClip _kiln;
         [SerializeField] private AudioClip _cup;
-        [SerializeField] private AudioClip _breakers;
+        [SerializeField] [Range(0f, 1f)] private float _wheelGain = 0.15f;
+        [SerializeField] [Range(0f, 1f)] private float _brushGain = 0.60f;
 
-        private AudioSource _shore;
-        private AudioSource _buttons;
+        [Header("Interface")] [SerializeField] private AudioSource _buttons;
+        [SerializeField] [Range(0f, 1f)] private float _previewGain = 0.26f;
+
         private StudioFrame _previous;
         private float _wheelVolume;
         private float _wheelPitch = 1f;
@@ -28,14 +30,8 @@ namespace AfterFiring.StudioUnity
 
         private void Awake()
         {
-            _buttons = gameObject.AddComponent<AudioSource>();
-            _buttons.playOnAwake = false;
             _guitar.volume = 0f;
-            _shore = gameObject.AddComponent<AudioSource>();
-            _shore.clip = _breakers;
-            _shore.loop = true;
             _shore.volume = 0f;
-            _shore.Play();
         }
 
         private void Update()
@@ -47,14 +43,14 @@ namespace AfterFiring.StudioUnity
 
             float fade = 1f - Mathf.Exp(-Time.unscaledDeltaTime * 12f);
             float gain = _previous.Profile.Effects;
-            float music = GuitarVolume * _previous.Profile.Music;
+            float music = _musicGain * _previous.Profile.Music;
 
             if (_previous.Phase == StudioPhase.Firing)
             {
                 music *= 0.58f;
             }
 
-            _shore.volume = Mathf.Lerp(_shore.volume, ShoreVolume * gain, fade);
+            _shore.volume = Mathf.Lerp(_shore.volume, _shoreGain * gain, fade);
             _wheel.volume = Mathf.Lerp(_wheel.volume, _wheelVolume * gain, fade);
             _wheel.pitch = Mathf.Lerp(_wheel.pitch, _wheelPitch, fade);
             _brush.volume = Mathf.Lerp(_brush.volume, _brushVolume * gain, fade);
@@ -62,7 +58,7 @@ namespace AfterFiring.StudioUnity
         }
 
         public void SetUp(AudioSource guitar, AudioSource turntable, AudioSource brush, AudioSource signals,
-            AudioClip kiln, AudioClip cup, AudioClip breakers)
+            AudioClip kiln, AudioClip cup, AudioSource shore, AudioSource buttons)
         {
             _guitar = guitar;
             _wheel = turntable;
@@ -70,7 +66,8 @@ namespace AfterFiring.StudioUnity
             _signals = signals;
             _kiln = kiln;
             _cup = cup;
-            _breakers = breakers;
+            _shore = shore;
+            _buttons = buttons;
         }
 
         public void Render(StudioFrame frame)
@@ -84,13 +81,13 @@ namespace AfterFiring.StudioUnity
             _buttons.mute = _wheel.mute;
             _signals.mute = _wheel.mute;
 
+            if (_previous.IsPaused != frame.IsPaused)
+            {
+                SetPaused(frame.IsPaused);
+            }
+
             if (_isReady)
             {
-                if (_previous.IsPaused != frame.IsPaused)
-                {
-                    SetPaused(frame.IsPaused);
-                }
-
                 PlayTransition(frame);
             }
 
@@ -113,7 +110,7 @@ namespace AfterFiring.StudioUnity
 
             if (isWorking)
             {
-                _wheelVolume = 0.15f * Mathf.Sqrt(speed);
+                _wheelVolume = _wheelGain * Mathf.Sqrt(speed);
             }
 
             _wheelPitch = Mathf.Lerp(0.65f, 1.21f, speed);
@@ -125,7 +122,7 @@ namespace AfterFiring.StudioUnity
 
             if (isTouching)
             {
-                _brushVolume = 0.60f;
+                _brushVolume = _brushGain;
             }
         }
 
@@ -174,7 +171,7 @@ namespace AfterFiring.StudioUnity
             {
                 _buttons.Stop();
                 _buttons.pitch = 1f;
-                _buttons.PlayOneShot(_cup, PreviewVolume);
+                _buttons.PlayOneShot(_cup, _previewGain);
                 return;
             }
 

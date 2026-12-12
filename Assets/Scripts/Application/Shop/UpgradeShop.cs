@@ -4,8 +4,11 @@ namespace AfterFiring.Application
 {
     public static class UpgradeShop
     {
-        public const int UpgradeCount = 4;
+        public const int UpgradeCount = (int)Upgrade.Service + 1;
         public const int MaxLevel = 4;
+        public const int FirstUndo = 5;
+        public const int ProtectionPercent = 20;
+        public const int ServiceTip = 5;
         public const int FirstFill = 1;
         public const int MaxStreak = 6;
         public const int StreakTarget = 90;
@@ -16,7 +19,7 @@ namespace AfterFiring.Application
 
         public static int GetPrice(Upgrade upgrade, int level)
         {
-            if (level < 0 || level >= MaxLevel)
+            if ((uint)upgrade >= UpgradeCount || level < 0 || level >= MaxLevel)
             {
                 return 0;
             }
@@ -31,6 +34,12 @@ namespace AfterFiring.Application
             return baseReward * (100 + displayLevel * DisplayPercent) / 100;
         }
 
+        public static int GetDishReward(int steps, int displayLevel, int serviceLevel)
+        {
+            int baseReward = 24 + steps * 17;
+            return baseReward * (100 + displayLevel * DisplayPercent) / 100 + steps * serviceLevel * ServiceTip;
+        }
+
         public static int GetStreakBonus(int score, int previousStreak)
         {
             if (score < StreakTarget)
@@ -43,6 +52,11 @@ namespace AfterFiring.Application
 
         public static bool TryPurchase(ref StudioProfile profile, Upgrade upgrade)
         {
+            if ((uint)upgrade >= UpgradeCount)
+            {
+                return false;
+            }
+
             int level = profile.GetLevel(upgrade);
             int price = GetPrice(upgrade, level);
 
@@ -67,6 +81,18 @@ namespace AfterFiring.Application
 
                 case Upgrade.Fill:
                     profile.Fill++;
+                    break;
+
+                case Upgrade.Undo:
+                    profile.Undo++;
+                    break;
+
+                case Upgrade.Sponge:
+                    profile.Sponge++;
+                    break;
+
+                case Upgrade.Service:
+                    profile.Service++;
                     break;
 
                 default:

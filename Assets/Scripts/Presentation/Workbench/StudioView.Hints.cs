@@ -5,6 +5,7 @@ using AfterFiring.Domain;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UI;
+using static AfterFiring.Presentation.StudioLayout;
 
 namespace AfterFiring.Presentation
 {

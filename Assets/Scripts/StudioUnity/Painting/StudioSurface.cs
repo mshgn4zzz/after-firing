@@ -28,7 +28,6 @@ namespace AfterFiring.StudioUnity
         [SerializeField] private MeshRenderer _wheelLamp;
         [SerializeField] private LineRenderer _brushRing;
         [SerializeField] private Mesh[] _forms;
-        [SerializeField] private StudioSound _sound;
         [SerializeField] private StudioHeatDisplay _heatDisplay;
 
         private readonly int _tideProperty = Shader.PropertyToID("_Tide");
@@ -40,6 +39,7 @@ namespace AfterFiring.StudioUnity
 
         private StudioSession _session;
         private IDishArtwork _art;
+        private IStudioAudio _sound;
         private DishStand _stand;
         private StudioFrame _frame;
         private CoatingTextures _textures;
@@ -149,15 +149,15 @@ namespace AfterFiring.StudioUnity
         }
 
         [Inject]
-        public void Construct(StudioSession session, IDishArtwork art)
+        public void Construct(StudioSession session, IDishArtwork art, IStudioAudio sound)
         {
             _session = session;
             _art = art;
+            _sound = sound;
         }
 
         public void Configure(Camera camera, Transform wheelHead, MeshFilter shape, MeshCollider clayCollider,
-            MeshRenderer clayRenderer, MeshRenderer sweep, MeshRenderer wheelLamp, LineRenderer brushRing, Mesh[] forms,
-            StudioSound sound)
+            MeshRenderer clayRenderer, MeshRenderer sweep, MeshRenderer wheelLamp, LineRenderer brushRing, Mesh[] forms)
         {
             _camera = camera;
             _wheelHead = wheelHead;
@@ -168,7 +168,6 @@ namespace AfterFiring.StudioUnity
             _wheelLamp = wheelLamp;
             _brushRing = brushRing;
             _forms = forms;
-            _sound = sound;
         }
 
         public void SetHeatDisplay(StudioHeatDisplay display)

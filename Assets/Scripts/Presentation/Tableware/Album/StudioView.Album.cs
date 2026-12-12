@@ -1,6 +1,7 @@
 using AfterFiring.Application;
 using UnityEngine;
 using UnityEngine.UI;
+using static AfterFiring.Presentation.StudioLayout;
 
 namespace AfterFiring.Presentation
 {

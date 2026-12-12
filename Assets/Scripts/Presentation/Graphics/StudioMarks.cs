@@ -38,12 +38,17 @@ namespace AfterFiring.Presentation
             }
         }
 
+        public static Rect GetRegion(Rect region)
+        {
+            return new Rect(region.x / PageSize, 1f - region.yMax / PageSize,
+                region.width / PageSize, region.height / PageSize);
+        }
+
         public RawImage Print(RectTransform target, Rect region)
         {
             RawImage image = target.gameObject.AddComponent<RawImage>();
             image.texture = _art;
-            image.uvRect = new Rect(region.x / PageSize, 1f - region.yMax / PageSize,
-                region.width / PageSize, region.height / PageSize);
+            image.uvRect = GetRegion(region);
             image.raycastTarget = false;
             return image;
         }

@@ -8,5 +8,20 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/AfterFiring.unity
     guid: d0d8dee72f296a799bbf355b011c0605
+  - enabled: 1
+    path: Assets/Scenes/MainMenu.unity
+    guid: 71358044c0ebcb1ab9684f0b576ddadd
+  - enabled: 1
+    path: Assets/Scenes/Workshop.unity
+    guid: 0b5ce00b9ca5c89d09c279d50091a0cf
+  - enabled: 1
+    path: Assets/Scenes/Shop.unity
+    guid: cbdd354fc096a8e3da1107aab84a73b4
+  - enabled: 1
+    path: Assets/Scenes/UI.unity
+    guid: 3c5eb63c0f8e0fc5e9b63c2013ce4331
+  - enabled: 1
+    path: Assets/Scenes/Audio.unity
+    guid: a7ddc253eb5f01bc5b1550cec4884615
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

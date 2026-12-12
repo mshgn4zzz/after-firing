@@ -129,7 +129,7 @@ namespace AfterFiring.Domain
 
                 if (_thickness[start + channel] != EvenCoat || GetTotal(x, y) != EvenCoat)
                 {
-                    Erase(start, 1f);
+                    Erase(start, 1f, GlazeOrder.Bare, 0f);
                     SetThickness(start + channel, EvenCoat);
                     isChanged = true;
                 }

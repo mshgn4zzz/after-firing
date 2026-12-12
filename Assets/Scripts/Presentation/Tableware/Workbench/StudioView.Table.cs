@@ -1,6 +1,7 @@
 using AfterFiring.Application;
 using AfterFiring.Domain;
 using UnityEngine;
+using static AfterFiring.Presentation.StudioLayout;
 
 namespace AfterFiring.Presentation
 {
@@ -229,6 +230,11 @@ namespace AfterFiring.Presentation
 
                 _fee.text = "+" + StudioCopy.FormatCoins(frame.Reward);
                 _advanceDish.Label.text = _copy.Pick("Ещё заказ", "Next order");
+                if (frame.IsMixedOrder)
+                {
+                    _advanceDish.Label.text = _copy.Pick("К кругу", "Back to wheel");
+                }
+
                 _advanceDish.SetAction(StudioCommand.Next);
             }
             else if (isAssist)

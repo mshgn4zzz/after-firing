@@ -262,6 +262,15 @@ namespace AfterFiring.Presentation
                 case Upgrade.Fill:
                     return Pick("Заливка", "Fill");
 
+                case Upgrade.Undo:
+                    return Pick("Отмена мазков", "Undo strokes");
+
+                case Upgrade.Sponge:
+                    return Pick("Мягкая губка", "Soft sponge");
+
+                case Upgrade.Service:
+                    return Pick("Чаевые за сервиз", "Dish set tips");
+
                 default:
                     throw new ArgumentOutOfRangeException(nameof(upgrade));
             }
@@ -282,19 +291,33 @@ namespace AfterFiring.Presentation
                     return FormatBenefit(Pick("Монеты", "Coins"), UpgradeShop.DisplayPercent, level);
 
                 case Upgrade.Fill:
-                    int count = level + UpgradeShop.FirstFill;
-                    string uses = Pick("На заказ", "Per order");
+                    return FormatCount(Pick("На заказ", "Per order"), level, UpgradeShop.FirstFill, 1);
 
-                    if (level >= UpgradeShop.MaxLevel)
-                    {
-                        return $"{uses}  {count}";
-                    }
+                case Upgrade.Undo:
+                    return FormatCount(Pick("Шагов назад", "Undo steps"), level, UpgradeShop.FirstUndo, 1);
 
-                    return $"{uses}  {count} → {count + 1}";
+                case Upgrade.Sponge:
+                    return FormatBenefit(Pick("Защита узора", "Pattern protection"),
+                        UpgradeShop.ProtectionPercent, level);
+
+                case Upgrade.Service:
+                    return FormatCount(Pick("Монет за этап", "Coins per step"), level, 0, UpgradeShop.ServiceTip);
 
                 default:
                     throw new ArgumentOutOfRangeException(nameof(upgrade));
             }
+        }
+
+        private static string FormatCount(string label, int level, int initial, int step)
+        {
+            int current = initial + level * step;
+
+            if (level >= UpgradeShop.MaxLevel)
+            {
+                return $"{label}  {current}";
+            }
+
+            return $"{label}  {current} → {current + step}";
         }
 
         private static string FormatBenefit(string label, int step, int level)

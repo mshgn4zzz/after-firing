@@ -1,5 +1,5 @@
 {
   "name": "AfterFiring.Infrastructure",
   "rootNamespace": "AfterFiring.Infrastructure",
-  "references": ["AfterFiring.Application", "AfterFiring.Domain", "AfterFiring.Art", "VContainer"]
+  "references": ["AfterFiring.Application", "AfterFiring.Domain", "AfterFiring.Art", "VContainer", "UniTask"]
 }

@@ -10,7 +10,7 @@ namespace AfterFiring.Presentation
         private const int CornerSegments = 10;
         private const int PerimeterSize = 4 * (CornerSegments + 1);
 
-        private float _radius;
+        [SerializeField] private float _radius;
 
         public void SetRadius(float radius)
         {

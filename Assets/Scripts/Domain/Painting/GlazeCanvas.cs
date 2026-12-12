@@ -167,7 +167,7 @@ namespace AfterFiring.Domain
         }
 
         private bool ApplyDab(float u, float v, float radiusU, float radiusV, int channel, float strength,
-            PaintTool tool, GlazeOrder stencil)
+            PaintTool tool, GlazeOrder stencil, float protection = 0f)
         {
             int firstColumn = (int)MathF.Floor((u - radiusU) * Width);
             int lastColumn = (int)MathF.Ceiling((u + radiusU) * Width);
@@ -201,7 +201,14 @@ namespace AfterFiring.Domain
 
                     if (tool == PaintTool.Sponge)
                     {
-                        isChanged |= Erase(start, falloff * strength * 2f);
+                        int protectedChannel = GlazeOrder.Bare;
+
+                        if (stencil != null && protection > 0f)
+                        {
+                            protectedChannel = stencil.GetTarget(x, row);
+                        }
+
+                        isChanged |= Erase(start, falloff * strength * 2f, protectedChannel, protection);
                         continue;
                     }
 
@@ -224,7 +231,7 @@ namespace AfterFiring.Domain
             return isChanged;
         }
 
-        private bool Erase(int start, float amount)
+        private bool Erase(int start, float amount, int protectedChannel, float protection)
         {
             bool isChanged = false;
 
@@ -232,7 +239,14 @@ namespace AfterFiring.Domain
             {
                 if (_thickness[index] > 0f)
                 {
-                    SetThickness(index, Math.Max(0f, _thickness[index] - amount));
+                    float removal = amount;
+
+                    if (index - start == protectedChannel)
+                    {
+                        removal *= 1f - protection;
+                    }
+
+                    SetThickness(index, Math.Max(0f, _thickness[index] - removal));
                     isChanged = true;
                 }
             }

@@ -5,6 +5,9 @@ namespace AfterFiring.Application
         Stencil,
         Kiln,
         Display,
-        Fill
+        Fill,
+        Undo,
+        Sponge,
+        Service
     }
 }

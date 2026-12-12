@@ -4,7 +4,7 @@ namespace AfterFiring.Application
 {
     public class StrokeHistory
     {
-        private const int Capacity = 5;
+        private const int Capacity = UpgradeShop.FirstUndo + UpgradeShop.MaxLevel;
 
         private readonly float[][] _history = new float[Capacity][];
         private readonly StrokeRecord[] _records = new StrokeRecord[Capacity];
@@ -25,15 +25,24 @@ namespace AfterFiring.Application
             _pendingRecord = record;
         }
 
-        public void Commit()
+        public void Commit(int upgradeLevel)
         {
-            float[] recycled = _history[_next];
+            int limit = UpgradeShop.FirstUndo + upgradeLevel;
+            int recycle = _next;
+
+            if (Count >= limit)
+            {
+                recycle = (_next + Capacity - Count) % Capacity;
+            }
+
+            float[] recycled = _history[recycle];
+            _history[recycle] = null;
             _history[_next] = _pending;
             _records[_next] = _pendingRecord;
             _pending = recycled;
             _next = (_next + 1) % Capacity;
 
-            if (Count < Capacity)
+            if (Count < limit)
             {
                 Count++;
             }

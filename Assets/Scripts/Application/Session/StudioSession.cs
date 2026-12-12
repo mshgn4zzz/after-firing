@@ -9,6 +9,7 @@ namespace AfterFiring.Application
         public const int CanvasHeight = 192;
         public const float FiringSeconds = 6f;
 
+        private const int DishInterval = 2;
         private const float InitialSpin = 0.34f;
         private const float MeltingHeat = 0.60f;
         private const float ProgressInterval = 0.22f;
@@ -25,6 +26,7 @@ namespace AfterFiring.Application
         private GlazeOrder _otherPalette;
         private GlazeOrder _earnedPalette;
         private int _freeIndex;
+        private int _featuredSet = -1;
         private StrokeRecord _record;
         private int _measuredVersion = -1;
         private float _progressAge;
@@ -108,7 +110,7 @@ namespace AfterFiring.Application
 
             if (_isStrokeSaved == false)
             {
-                _history.Commit();
+                _history.Commit(_profile.Undo);
                 _record.RecordStroke(this);
                 _isStrokeSaved = true;
 
@@ -229,6 +231,7 @@ namespace AfterFiring.Application
                         WishBonus = OrderBonus.Reward;
                     }
 
+                    OfferNextDish();
                     Reward = UpgradeShop.GetReward(CurrentResult.Score, _profile.Display)
                         + UpgradeShop.GetStreakBonus(CurrentResult.Score, _profile.Streak) + WishBonus;
                 }
@@ -334,6 +337,8 @@ namespace AfterFiring.Application
                 _earnedPalette = null;
             }
 
+            _featuredSet = -1;
+            FeaturedTechnique = DishTechnique.None;
             Order = order;
             GlazeIndex = 0;
             Spin01 = InitialSpin;
@@ -360,7 +365,32 @@ namespace AfterFiring.Application
             Phase = StudioPhase.Painting;
         }
 
-        private void AcceptOrder()
+        private void OfferNextDish()
+        {
+            if ((_profile.AcceptedOrders + 1) % DishInterval != 0)
+            {
+                return;
+            }
+
+            _featuredSet = Catalogue.FindFeaturedSet(_profile);
+
+            if (_featuredSet < 0)
+            {
+                return;
+            }
+
+            int order = _profile.CompletedDishes[_featuredSet];
+            DishTask task = Catalogue.GetTask(_featuredSet, order);
+            int index = _profile.FindDraftIndex(_featuredSet, order);
+            FeaturedTechnique = task.First;
+
+            if (index >= 0)
+            {
+                FeaturedTechnique = _profile.Drafts[index].GetCurrentTechnique(task);
+            }
+        }
+
+        private void AcceptOrder(bool isDishNext = false)
         {
             if (IsFree)
             {
@@ -387,8 +417,20 @@ namespace AfterFiring.Application
                 _profile.Streak = 0;
             }
 
+            if (isDishNext)
+            {
+                IsMixedOrder = true;
+                BeginTable(_featuredSet);
+                _featuredSet = -1;
+                FeaturedTechnique = DishTechnique.None;
+                _isSettingsDirty = false;
+            }
+            else
+            {
+                BeginOrder(CreateCommission());
+            }
+
             _progress.Save(_profile);
-            BeginOrder(CreateCommission());
         }
     }
 }

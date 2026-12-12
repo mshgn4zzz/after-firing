@@ -7,6 +7,8 @@ namespace AfterFiring.Application
     {
         public SetCatalogue Catalogue { get; } = new SetCatalogue();
         public TableSession Table { get; private set; }
+        public bool IsMixedOrder { get; private set; }
+        public DishTechnique FeaturedTechnique { get; private set; }
         public int AlbumPage { get; private set; }
         public int SelectedSet { get; private set; } = -1;
 
@@ -24,6 +26,14 @@ namespace AfterFiring.Application
                     if (Table.Piece.IsComplete == false)
                     {
                         return false;
+                    }
+
+                    if (IsMixedOrder)
+                    {
+                        Table = null;
+                        IsMixedOrder = false;
+                        BeginOrder(CreateCommission());
+                        return true;
                     }
 
                     BeginTable(_profile.NextSet);
@@ -106,6 +116,7 @@ namespace AfterFiring.Application
                         return false;
                     }
 
+                    IsMixedOrder = false;
                     BeginTable(SelectedSet, (int)action.Value);
                     SelectedSet = -1;
                     return true;
@@ -162,14 +173,14 @@ namespace AfterFiring.Application
                 _profile.NextSet = set;
             }
 
-            foreach (DishDraft draft in _profile.Drafts)
+            int index = _profile.FindDraftIndex(set, order);
+
+            if (index >= 0)
             {
-                if (draft.Set == set && draft.Order == order)
-                {
-                    Table = new TableSession(Catalogue, set, order, draft.Print);
-                    Table.TryRestore(draft);
-                    return;
-                }
+                DishDraft draft = _profile.Drafts[index];
+                Table = new TableSession(Catalogue, set, order, draft.Print);
+                Table.TryRestore(draft);
+                return;
             }
 
             Table = new TableSession(Catalogue, set, order, _profile.Print);
@@ -214,8 +225,7 @@ namespace AfterFiring.Application
 
             if (Table.Order == _profile.CompletedDishes[set])
             {
-                int baseReward = 24 + Table.Task.Count * 17;
-                Reward = baseReward * (100 + _profile.Display * UpgradeShop.DisplayPercent) / 100;
+                Reward = UpgradeShop.GetDishReward(Table.Task.Count, _profile.Display, _profile.Service);
                 _profile.Balance = (int)Math.Min(int.MaxValue, (long)_profile.Balance + Reward);
                 _profile.CompletedDishes = (int[])_profile.CompletedDishes.Clone();
                 _profile.CompletedDishes[set]++;
@@ -236,18 +246,7 @@ namespace AfterFiring.Application
                 draft = Table.Capture();
             }
 
-            int found = -1;
-
-            for (int i = 0; i < _profile.Drafts.Length; i++)
-            {
-                DishDraft current = _profile.Drafts[i];
-
-                if (current.Set == Table.Set && current.Order == Table.Order)
-                {
-                    found = i;
-                    break;
-                }
-            }
+            int found = _profile.FindDraftIndex(Table.Set, Table.Order);
 
             if (isComplete || draft.Journal.Length == 0)
             {

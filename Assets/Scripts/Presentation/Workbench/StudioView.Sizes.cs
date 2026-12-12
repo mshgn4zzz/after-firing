@@ -2,6 +2,7 @@ using AfterFiring.Application;
 using AfterFiring.Domain;
 using UnityEngine;
 using UnityEngine.UI;
+using static AfterFiring.Presentation.StudioLayout;
 
 namespace AfterFiring.Presentation
 {

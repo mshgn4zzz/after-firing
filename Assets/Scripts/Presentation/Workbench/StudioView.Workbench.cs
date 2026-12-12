@@ -2,6 +2,7 @@ using AfterFiring.Application;
 using AfterFiring.Domain;
 using UnityEngine;
 using UnityEngine.UI;
+using static AfterFiring.Presentation.StudioLayout;
 
 namespace AfterFiring.Presentation
 {
@@ -19,10 +20,6 @@ namespace AfterFiring.Presentation
         private readonly Text[] _metricNames = new Text[3];
         private readonly Text[] _meterNumbers = new Text[3];
 
-        private RectTransform _header;
-        private StudioButton _shopButton;
-        private StudioButton _begin;
-        private StudioButton _free;
         private StudioButton _guide;
         private StudioButton _nextForm;
         private StudioButton _swap;
@@ -31,12 +28,11 @@ namespace AfterFiring.Presentation
         private StudioButton _fire;
         private StudioButton _retry;
         private StudioButton _next;
+        private StudioButton _stayOnWheel;
         private KilnDial _speed;
         private WheelDialInput _speedInput;
-        private Text _balance;
         private OrderSketch _sketch;
         private KilnDial _heatDial;
-        private Text _title;
         private Text _fillCount;
         private RectTransform _rewardCoin;
         private Text _orderCounter;
@@ -52,45 +48,6 @@ namespace AfterFiring.Presentation
         private Text _reward;
         private Text _resultNote;
         private RectTransform _metrics;
-
-        private void BuildHeader(RectTransform parent)
-        {
-            _header = PlaceBand(parent, "Studio navigation", 0f, 92f);
-            _shopButton = AddAction(_header, "Open shop", StudioCommand.Shop, 374f, 0f, 220f, 92f);
-            RectTransform shop = (RectTransform)_shopButton.Label.transform.parent;
-            AddButtonMark(_shopButton, _atlas.Bag, 170f, 40f, _paper);
-            AddCoin(shop, 107f, 25f, 42f);
-            _balance = AddText("Balance", shop, "", 0f, 0f, 99f, 92f, 31, _paper);
-            _balance.alignment = TextAnchor.MiddleRight;
-            _balance.resizeTextMinSize = 12;
-            _balance.font = _buttonFont;
-            StudioButton pause = AddAction(_header, "Pause", StudioCommand.Pause, 604f, 0f, 100f, 92f);
-            AddButtonMark(pause, _atlas.Pause, 28f, 44f, _paper);
-        }
-
-        private void BuildCover(RectTransform parent)
-        {
-            _cover = CreateNode("Studio cover", parent);
-            Stretch(_cover);
-            RectTransform heading = PlaceBand(_cover, "Workshop name", 100f, 220f);
-            _title = AddDisplay("Studio title", heading, "", 18f, 22f, 684f, 178f, 94);
-            _title.color = _paper;
-            _title.alignment = TextAnchor.MiddleCenter;
-            RectTransform swash = CreateNode("Glaze stroke", heading);
-            Position(swash, 192f, 173f, 336f, 44f);
-            AddGlaze(swash, new Rect(344f, 94f, 160f, 32f), _clay);
-            RectTransform start = PlaceBand(_cover, "Start painting", 44f, 230f, true);
-            _begin = AddAction(start, "Begin order", StudioCommand.Begin, 132f, 0f, 456f, 132f, true);
-            _free = AddAction(start, "Free paint", StudioCommand.FreePaint, 120f, 138f, 480f, 92f);
-
-            RectTransform vessel = CreateNode("Begin table", _cover);
-            vessel.sizeDelta = new Vector2(322f, 390f);
-            vessel.anchoredPosition = new Vector2(0f, 52f);
-            Image hit = Paint(vessel, Color.clear, true);
-            StudioControl action = vessel.gameObject.AddComponent<StudioControl>();
-            action.SetUp(hit, vessel, StudioCommand.BeginTable, 0f);
-            ConnectControl(action);
-        }
 
         private void BuildOrder(RectTransform parent)
         {
@@ -268,6 +225,8 @@ namespace AfterFiring.Presentation
             _resultNote.alignment = TextAnchor.MiddleCenter;
             _retry = AddAction(_result, "Retry order", StudioCommand.Retry, 32f, 238f, 244f, 108f);
             _next = AddAction(_result, "Next order", StudioCommand.Next, 282f, 238f, 406f, 122f, true);
+            _stayOnWheel = AddAction(_result, "Stay on wheel", StudioCommand.Next, 188f, 240f, 200f, 110f);
+            _stayOnWheel.SetVisible(false);
         }
     }
 }

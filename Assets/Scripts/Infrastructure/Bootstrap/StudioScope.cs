@@ -1,7 +1,8 @@
-using System;
+using System.Threading;
 using AfterFiring.Application;
 using AfterFiring.Art;
-using UnityEngine;
+using Cysharp.Threading.Tasks;
+using UnityEngine.SceneManagement;
 using VContainer;
 using VContainer.Unity;
 
@@ -9,54 +10,55 @@ namespace AfterFiring.Infrastructure
 {
     public class StudioScope : LifetimeScope
     {
-        [SerializeField] private MonoBehaviour _view;
-        [SerializeField] private MonoBehaviour _surface;
-        [SerializeField] private MonoBehaviour _feedback;
+        private string _openingScene;
 
-        public void SetUp(MonoBehaviour view, MonoBehaviour surface, MonoBehaviour feedback = null)
+        protected override void Awake()
         {
-            _view = view;
-            _surface = surface;
-            _feedback = feedback;
+            autoRun = false;
+            base.Awake();
+            _openingScene = SceneManager.GetActiveScene().path;
+            OpenStudioAsync(destroyCancellationToken).Forget();
         }
 
         protected override void Configure(IContainerBuilder builder)
         {
-            if ((_view is IStudioView view) == false)
-            {
-                throw new InvalidOperationException("The workshop scene needs a component implementing IStudioView.");
-            }
-
-            if ((_surface is IStudioSurface surface) == false)
-            {
-                throw new InvalidOperationException(
-                    "The workshop scene needs a component implementing IStudioSurface.");
-            }
-
-            IStudioFeedback[] feedback = Array.Empty<IStudioFeedback>();
-
-            if (_feedback != null)
-            {
-                if ((_feedback is IStudioFeedback effects) == false)
-                {
-                    throw new InvalidOperationException("Workshop effects must implement IStudioFeedback.");
-                }
-
-                feedback = new[] { effects };
-            }
-
-            if ((_view is IDishArtwork artwork) == false)
-            {
-                throw new InvalidOperationException("The workshop view must provide the glaze for the dish stand.");
-            }
-
-            builder.RegisterInstance(view);
-            builder.RegisterInstance(artwork);
-            builder.RegisterInstance(feedback);
+            builder.RegisterInstance(StudioScenes.GetViews());
+            builder.RegisterInstance(StudioScenes.RequireRoot<IDishArtwork>(StudioScenes.Interface));
+            builder.RegisterInstance(StudioScenes.RequireRoot<IStudioAudio>(StudioScenes.Audio));
+            builder.RegisterComponent(StudioScenes.RequireRoot<IStudioSurface>(StudioScenes.Workshop));
             builder.Register<IStudioProgress, PlayerPrefsStudioProgress>(Lifetime.Singleton);
-            builder.Register<StudioSession>(Lifetime.Singleton);
-            builder.RegisterComponent(surface);
+            builder.Register(CreateSession, Lifetime.Singleton);
             builder.RegisterEntryPoint<StudioPresenter>();
+        }
+
+        private StudioSession CreateSession(IObjectResolver resolver)
+        {
+            var session = new StudioSession(resolver.Resolve<IStudioProgress>());
+
+            if (_openingScene == StudioScenes.Shop)
+            {
+                session.Apply(new StudioAction(StudioCommand.Shop));
+            }
+            else if (_openingScene == StudioScenes.Workshop)
+            {
+                session.Apply(new StudioAction(StudioCommand.Begin));
+            }
+
+            return session;
+        }
+
+        private async UniTask OpenStudioAsync(CancellationToken token)
+        {
+            await UniTask.WhenAll(
+                StudioScenes.LoadAsync(StudioScenes.Workshop, token),
+                StudioScenes.LoadAsync(StudioScenes.Interface, token),
+                StudioScenes.LoadAsync(StudioScenes.Audio, token),
+                StudioScenes.LoadAsync(StudioScenes.Menu, token),
+                StudioScenes.LoadAsync(StudioScenes.Shop, token));
+
+            token.ThrowIfCancellationRequested();
+            SceneManager.SetActiveScene(SceneManager.GetSceneByPath(StudioScenes.Workshop));
+            Build();
         }
     }
 }

@@ -10,10 +10,11 @@ namespace AfterFiring.Presentation
     {
         private const float ApproachSpeed = 18f;
 
-        private RectTransform _rail;
-        private RectTransform _bar;
-        private StudioCommand _command;
-        private RectTransform _thumb;
+        [SerializeField] private RectTransform _rail;
+        [SerializeField] private RectTransform _bar;
+        [SerializeField] private StudioCommand _command;
+        [SerializeField] private RectTransform _thumb;
+
         private float _value;
         private float _displayValue = -1f;
         private int _pointerId;

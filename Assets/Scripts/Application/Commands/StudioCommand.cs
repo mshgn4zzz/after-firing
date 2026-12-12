@@ -39,6 +39,7 @@ namespace AfterFiring.Application
         DishRelease,
         CancelTouch,
         ExportPhoto,
-        BrowseDish
+        BrowseDish,
+        DeliverAndStartDish
     }
 }

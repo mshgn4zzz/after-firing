@@ -9,6 +9,8 @@ namespace AfterFiring.Application
             Profile = profile;
             Catalogue = session.Catalogue;
             Table = session.Table;
+            IsMixedOrder = session.IsMixedOrder;
+            FeaturedTechnique = session.FeaturedTechnique;
             AlbumPage = session.AlbumPage;
             SelectedSet = session.SelectedSet;
             Cue = session.Cue;
@@ -39,6 +41,8 @@ namespace AfterFiring.Application
         }
 
         public SetCatalogue Catalogue { get; }
+        public bool IsMixedOrder { get; }
+        public DishTechnique FeaturedTechnique { get; }
         public TableSession Table { get; }
         public int AlbumPage { get; }
         public int SelectedSet { get; }

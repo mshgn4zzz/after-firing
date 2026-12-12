@@ -13,10 +13,12 @@ namespace AfterFiring.Presentation
         private const float PressScale = 0.965f;
         private const float PressSeconds = 0.095f;
 
-        private RectTransform _visual;
-        private UnityEngine.UI.Image _hit;
-        private StudioAction _action;
-        private bool _isAvailable;
+        [SerializeField] private RectTransform _visual;
+        [SerializeField] private UnityEngine.UI.Image _hit;
+        [SerializeField] private StudioCommand _command;
+        [SerializeField] private float _value;
+
+        private bool _isAvailable = true;
         private Tween _motion;
 
         public event Action<StudioAction> Requested;
@@ -35,13 +37,15 @@ namespace AfterFiring.Presentation
         {
             _hit = hit;
             _visual = visual;
-            _action = new StudioAction(command, value);
+            _command = command;
+            _value = value;
             SetAvailable(true);
         }
 
         public void SetAction(StudioCommand command, float value)
         {
-            _action = new StudioAction(command, value);
+            _command = command;
+            _value = value;
         }
 
         public void SetAvailable(bool isAvailable)
@@ -100,7 +104,7 @@ namespace AfterFiring.Presentation
         {
             if (_isAvailable)
             {
-                Requested?.Invoke(_action);
+                Requested?.Invoke(new StudioAction(_command, _value));
             }
         }
     }

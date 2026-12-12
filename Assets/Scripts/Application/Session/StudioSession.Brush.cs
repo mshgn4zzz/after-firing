@@ -145,7 +145,15 @@ namespace AfterFiring.Application
 
             if (size != BrushSize.Fixed)
             {
-                bool isApplied = Coating.PaintStroke(_lastTouch, point, GlazeIndex, seconds, Tool, size);
+                float protection = 0f;
+
+                if (Tool == PaintTool.Sponge && IsFree == false)
+                {
+                    protection = _profile.Sponge * UpgradeShop.ProtectionPercent / 100f;
+                }
+
+                bool isApplied = Coating.PaintStroke(_lastTouch, point, GlazeIndex, seconds, Tool, size,
+                    Order, protection);
                 _lastTouch = point;
                 return isApplied;
             }

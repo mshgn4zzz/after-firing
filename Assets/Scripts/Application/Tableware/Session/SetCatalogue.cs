@@ -715,6 +715,54 @@ namespace AfterFiring.Application
             return _sets[set][order];
         }
 
+        public int FindFeaturedSet(StudioProfile profile)
+        {
+            int[] progress = profile.CompletedDishes;
+            int next = profile.NextSet;
+
+            if (progress[next] < GetCount(next) && profile.FindDraftIndex(next, progress[next]) >= 0)
+            {
+                return next;
+            }
+
+            int seen = 0;
+
+            for (int set = 0; set < SetCount; set++)
+            {
+                for (int order = 0; order < progress[set]; order++)
+                {
+                    DishTask task = GetTask(set, order);
+                    seen |= 1 << (int)task.First;
+                    seen |= 1 << (int)task.Second;
+                }
+            }
+
+            if (HasNewTechnique(next, progress[next], seen))
+            {
+                return next;
+            }
+
+            for (int set = 0; set < SetCount; set++)
+            {
+                if (HasNewTechnique(set, progress[set], seen))
+                {
+                    return set;
+                }
+            }
+
+            if (progress[next] >= GetCount(next))
+            {
+                next = GetNext(progress, next);
+            }
+
+            if (progress[next] < GetCount(next))
+            {
+                return next;
+            }
+
+            return -1;
+        }
+
         public int GetNext(int[] progress, int current)
         {
             if (current == 0 && progress[0] == 1 && progress[1] == 0)
@@ -774,6 +822,17 @@ namespace AfterFiring.Application
 
             profile.NextSet = Math.Clamp(profile.NextSet, 0, SetCount - 1);
             profile.Print = profile.Print.GetUsable();
+        }
+
+        private bool HasNewTechnique(int set, int order, int seen)
+        {
+            if (order >= GetCount(set))
+            {
+                return false;
+            }
+
+            DishTechnique technique = GetTask(set, order).First;
+            return (seen & (1 << (int)technique)) == 0;
         }
     }
 }

@@ -1,113 +1,15 @@
 using AfterFiring.Application;
 using UnityEngine;
 using UnityEngine.UI;
+using static AfterFiring.Presentation.StudioLayout;
 
 namespace AfterFiring.Presentation
 {
     public partial class StudioView
     {
-        private static RectTransform CreateNode(string name, RectTransform parent)
-        {
-            GameObject node = new GameObject(name, typeof(RectTransform));
-            RectTransform rect = node.GetComponent<RectTransform>();
-            rect.SetParent(parent, false);
-            return rect;
-        }
-
-        private static void Stretch(RectTransform node)
-        {
-            node.anchorMin = Vector2.zero;
-            node.anchorMax = Vector2.one;
-            node.offsetMin = Vector2.zero;
-            node.offsetMax = Vector2.zero;
-        }
-
-        private static void Position(RectTransform node, float x, float y, float width, float height)
-        {
-            Vector2 start = new Vector2(0f, 1f);
-            node.anchorMin = start;
-            node.anchorMax = start;
-            node.pivot = start;
-            node.anchoredPosition = new Vector2(x, -y);
-            node.sizeDelta = new Vector2(width, height);
-        }
-
-        private static void CenterGraphic(RectTransform node, float centerX, float centerY)
-        {
-            node.pivot = new Vector2(0.5f, 0.5f);
-            node.anchoredPosition = new Vector2(centerX, -centerY);
-        }
-
-        private static Image Paint(RectTransform node, Color color, bool isTarget = false)
-        {
-            Image image = node.gameObject.AddComponent<Image>();
-            image.color = color;
-            image.raycastTarget = isTarget;
-            image.canvasRenderer.cullTransparentMesh = isTarget == false;
-            return image;
-        }
-
-        private static EnamelPlate GlazePlate(RectTransform node, Color color, float radius)
-        {
-            EnamelPlate plate = node.gameObject.AddComponent<EnamelPlate>();
-            plate.color = color;
-            plate.raycastTarget = false;
-            plate.SetRadius(radius);
-            return plate;
-        }
-
-        private static RectTransform PlaceBand(RectTransform parent, string name, float inset, float height,
-            bool isBottom = false)
-        {
-            RectTransform group = CreateNode(name, parent);
-            float edge = 1f;
-            float offset = -inset;
-
-            if (isBottom)
-            {
-                edge = 0f;
-                offset = inset;
-            }
-
-            group.anchorMin = new Vector2(0.5f, edge);
-            group.anchorMax = group.anchorMin;
-            group.pivot = group.anchorMin;
-            group.sizeDelta = new Vector2(PageWidth, height);
-            group.anchoredPosition = new Vector2(0f, offset);
-            return group;
-        }
-
         private void BuildSheet()
         {
-            GameObject anchor = new GameObject("After Firing | Workshop HUD", typeof(RectTransform), typeof(Canvas));
-            anchor.transform.SetParent(transform, false);
-
-            Canvas canvas = anchor.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 20;
-            CanvasScaler scaler = anchor.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(PageWidth, PageHeight);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
-            anchor.AddComponent<GraphicRaycaster>();
-
-            _safeArea = CreateNode("Device safe area", anchor.GetComponent<RectTransform>());
-            Stretch(_safeArea);
-            _sheet = CreateNode("Portrait sheet", _safeArea);
-            _sheet.sizeDelta = new Vector2(PageWidth, PageHeight);
-            RectTransform sheet = CreateNode("Glaze and kiln controls", _sheet);
-            Stretch(sheet);
-            _phaseGroup = sheet.gameObject.AddComponent<CanvasGroup>();
-
-            _rim = CreateNode("Glazed lip", anchor.GetComponent<RectTransform>());
-            _rim.SetAsFirstSibling();
-            _rim.anchorMin = Vector2.up;
-            _rim.anchorMax = Vector2.one;
-            _rim.pivot = new Vector2(0.5f, 1f);
-            _rimSurface = AddGlaze(_rim, _coverLip, new Color32(36, 149, 151, 255));
-
-            BuildHeader(sheet);
-            BuildCover(sheet);
+            RectTransform sheet = (RectTransform)_phaseGroup.transform;
             BuildOrder(sheet);
             BuildHint(_orderPanel);
             BuildSizes(_orderPanel);
@@ -115,7 +17,7 @@ namespace AfterFiring.Presentation
             BuildPainting(sheet);
             BuildFiring(sheet);
             BuildResult(sheet);
-            BuildPanels(anchor.GetComponent<RectTransform>());
+            _phaseGroup.gameObject.SetActive(false);
             _orderPanel.gameObject.SetActive(false);
             _palette.gameObject.SetActive(false);
             _painting.gameObject.SetActive(false);
@@ -133,15 +35,6 @@ namespace AfterFiring.Presentation
             dial.raycastTarget = false;
             dial.SetSignal(signal);
             return dial;
-        }
-
-        private static RectTransform AddRule(
-            string name, RectTransform parent, float x, float y, float width, float height, Color color)
-        {
-            RectTransform line = CreateNode(name, parent);
-            Position(line, x, y, width, height);
-            Paint(line, color);
-            return line;
         }
 
         private Text AddDisplay(string name, RectTransform parent, string copy,
@@ -256,26 +149,6 @@ namespace AfterFiring.Presentation
             RectTransform parent = (RectTransform)button.Label.transform.parent;
             float y = (parent.rect.height - size) * 0.5f;
             AddPrint(parent, "Mark", mark, left, y, size, size).color = ink;
-        }
-
-        private StudioRange AddSlider(RectTransform parent, string name, StudioCommand command,
-            float x, float y, float width)
-        {
-            RectTransform node = CreateNode(name, parent);
-            Position(node, x, y, width, 76f);
-            Paint(node, Color.clear, true);
-            RectTransform track = AddRule("Rail", node, 15f, 35f, width - 30f, 6f, _line);
-            RectTransform fill = AddRule("Fill", track, 0f, 0f, 0f, 6f, _accent);
-            RectTransform thumb = CreateNode("Handle", track);
-            thumb.anchorMin = new Vector2(0f, 0.5f);
-            thumb.anchorMax = thumb.anchorMin;
-            thumb.sizeDelta = new Vector2(46f, 46f);
-            AddGlaze(thumb, new Rect(0f, 0f, 80f, 80f), _accent);
-            StudioRange slider = node.gameObject.AddComponent<StudioRange>();
-            slider.SetUp(track, fill, command, thumb);
-            slider.Requested += OnRequested;
-            _sliders.Add(slider);
-            return slider;
         }
     }
 }

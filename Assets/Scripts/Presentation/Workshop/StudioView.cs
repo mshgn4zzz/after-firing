@@ -6,19 +6,19 @@ using AfterFiring.Domain;
 using DG.Tweening;
 using UnityEngine;
 using UnityEngine.UI;
+using static AfterFiring.Presentation.StudioLayout;
 
 namespace AfterFiring.Presentation
 {
     [DisallowMultipleComponent]
     public partial class StudioView : MonoBehaviour, IStudioView, IDishArtwork
     {
-        private const float PageWidth = 720f;
-        private const float PageHeight = 1280f;
+        [SerializeField] private Material _swatchMaterial;
+        [SerializeField] private RectTransform _safeArea;
+        [SerializeField] private RectTransform _sheet;
+        [SerializeField] private CanvasGroup _phaseGroup;
+        [SerializeField] private StudioHeader _navigation;
 
-        [SerializeField] private Texture2D _grain;
-
-        private readonly Rect _coverLip = new Rect(0f, 198f, 512f, 58f);
-        private readonly Rect _workshopLip = new Rect(344f, 134f, 160f, 54f);
         private readonly Color _ink = new Color32(24, 48, 65, 255);
         private readonly Color _paper = new Color32(255, 249, 235, 255);
         private readonly Color _clay = new Color32(255, 171, 120, 255);
@@ -26,27 +26,19 @@ namespace AfterFiring.Presentation
         private readonly Color _accent = new Color32(31, 90, 101, 255);
         private readonly Color _line = new Color32(50, 89, 99, 80);
         private readonly List<StudioControl> _controls = new List<StudioControl>();
-        private readonly List<StudioRange> _sliders = new List<StudioRange>();
         private readonly StudioCopy _copy = new StudioCopy();
 
         private StudioMarks _atlas;
-        private RectTransform _rim;
-        private RawImage _rimSurface;
         private Texture2D _transfers;
-        private Material _swatchMaterial;
         private Texture2D _coin;
         private Font _buttonFont;
         private Font _displayFont;
         private Font _textFont;
-        private RectTransform _safeArea;
-        private RectTransform _sheet;
-        private RectTransform _cover;
         private RectTransform _orderPanel;
         private RectTransform _palette;
         private RectTransform _painting;
         private RectTransform _firing;
         private RectTransform _result;
-        private CanvasGroup _phaseGroup;
         private StudioFrame _frame;
         private Rect _lastArea;
         private Vector2 _lastSize;
@@ -64,16 +56,15 @@ namespace AfterFiring.Presentation
             _buttonFont = Resources.Load<Font>("Fonts/ShantellSans-ExtraBoldBrush");
             _displayFont = Resources.Load<Font>("Fonts/Pacifico-Regular");
             _textFont = Resources.Load<Font>("Fonts/ShantellSans-DemiBoldBrush");
-            Shader swatch = Resources.Load<Shader>("Shaders/Sample");
 
-            if (_transfers == null || _grain == null || _coin == null || _buttonFont == null ||
-                _displayFont == null || _textFont == null || swatch == null)
+            if (_transfers == null || _swatchMaterial == null || _coin == null || _buttonFont == null ||
+                _displayFont == null || _textFont == null)
             {
                 throw new InvalidOperationException("Missing glaze textures, shader or workshop fonts.");
             }
 
-            _swatchMaterial = new Material(swatch);
-            _swatchMaterial.SetTexture("_Microstructure", _grain);
+            ConnectControl(_navigation.Shop);
+            ConnectControl(_navigation.Pause);
             BuildSheet();
             FitSafeArea();
             _isReady = true;
@@ -98,23 +89,22 @@ namespace AfterFiring.Presentation
                 action.Requested -= OnRequested;
             }
 
-            foreach (StudioRange slider in _sliders)
-            {
-                slider.Requested -= OnRequested;
-            }
-
             if (_speedInput != null)
             {
                 _speedInput.Requested -= OnRequested;
             }
 
             DisposeTable();
-            Destroy(_swatchMaterial);
         }
 
-        public void SetGrain(Texture2D grain)
+        public void SetLayout(Material material, RectTransform safeArea, RectTransform sheet, CanvasGroup phaseGroup,
+            StudioHeader navigation)
         {
-            _grain = grain;
+            _swatchMaterial = material;
+            _safeArea = safeArea;
+            _sheet = sheet;
+            _phaseGroup = phaseGroup;
+            _navigation = navigation;
         }
 
         public void Render(StudioFrame frame)
@@ -158,14 +148,11 @@ namespace AfterFiring.Presentation
                 _transition = DOTween.To(ReadOpacity, SetOpacity, 1f, 0.24f);
             }
 
-            if (isNewCopy || isNewPanel || frame.IsPaused)
+            if (isNewCopy || isNewPanel || isNewBalance)
             {
-                RenderPanels(frame);
-            }
-
-            if (isNewCopy || isNewBalance)
-            {
-                _balance.text = StudioCopy.FormatCompactCoins(frame.Profile.Balance);
+                bool isVisible = frame.IsPaused == false && frame.Phase != StudioPhase.Album;
+                _phaseGroup.gameObject.SetActive(isVisible);
+                _navigation.Render(frame, isVisible);
             }
 
             if (frame.Phase == StudioPhase.Table || frame.Phase == StudioPhase.Album)
@@ -230,18 +217,6 @@ namespace AfterFiring.Presentation
         {
             bool isCover = frame.Phase == StudioPhase.Cover;
             bool isPainting = frame.Phase == StudioPhase.Painting;
-            _cover.gameObject.SetActive(isCover);
-            _header.anchoredPosition = new Vector2(0f, -8f);
-            _rim.sizeDelta = new Vector2(0f, 72f);
-            _rimSurface.uvRect = GlazeChip.GetRegion(_workshopLip);
-
-            if (isCover)
-            {
-                _header.anchoredPosition = new Vector2(0f, -34f);
-                _rim.sizeDelta = new Vector2(0f, 96f);
-                _rimSurface.uvRect = GlazeChip.GetRegion(_coverLip);
-            }
-
             bool isDishes = frame.Phase == StudioPhase.Table || frame.Phase == StudioPhase.Album;
             bool isOrderVisible = isCover == false && isDishes == false && (isPainting || frame.IsFree == false);
             _orderPanel.gameObject.SetActive(isOrderVisible);
@@ -249,16 +224,9 @@ namespace AfterFiring.Presentation
             _painting.gameObject.SetActive(isPainting);
             _firing.gameObject.SetActive(frame.Phase == StudioPhase.Firing);
             _result.gameObject.SetActive(frame.Phase == StudioPhase.Result);
-            _shopButton.SetAvailable(frame.Phase != StudioPhase.Firing);
 
-            if (isDishes)
+            if (isCover || isDishes)
             {
-                return;
-            }
-
-            if (isCover)
-            {
-                RenderCover(frame.Profile);
                 return;
             }
 
@@ -297,19 +265,6 @@ namespace AfterFiring.Presentation
                 Pigment pigment = order.GetPigment(channel);
                 _chips[channel].color = GlazePalette.GetColor(pigment);
                 _chipNames[channel].text = _copy.GetPigment(pigment);
-            }
-        }
-
-        private void RenderCover(StudioProfile profile)
-        {
-            _title.text = _copy.Pick("После обжига", "After Firing");
-            _begin.Label.text = _copy.Pick("Играть", "Play");
-            _free.Label.text = _copy.Pick("Свободная роспись", "Free painting");
-
-            if (profile.AcceptedOrders > 0)
-            {
-                int number = profile.AcceptedOrders + 1;
-                _begin.Label.text = _copy.Pick($"Заказ {number}", $"Order {number}");
             }
         }
 
@@ -437,7 +392,12 @@ namespace AfterFiring.Presentation
         {
             _resultTitle.text = _copy.Pick("Сходство", "Match");
             _retry.Label.text = _copy.Pick("Ещё раз", "Try again");
+            _next.SetAction(StudioCommand.Next);
             _next.Label.text = _copy.Pick("Сдать заказ", "Deliver");
+            _stayOnWheel.SetVisible(false);
+            _retry.SetBounds(32f, 238f, 244f, 108f);
+            _next.SetBounds(282f, 238f, 406f, 122f);
+            Position(_next.Label.rectTransform, 8f, 0f, 390f, 105f);
             _rewardCoin.gameObject.SetActive(frame.IsFree == false);
             _metrics.gameObject.SetActive(frame.IsFree == false);
             _resultNote.gameObject.SetActive(frame.IsFree == false);
@@ -456,8 +416,20 @@ namespace AfterFiring.Presentation
             }
 
             _result.sizeDelta = new Vector2(PageWidth, 368f);
-            _retry.SetTop(238f);
-            _next.SetTop(238f);
+
+            if (frame.FeaturedTechnique != DishTechnique.None)
+            {
+                _retry.SetBounds(18f, 238f, 166f, 108f);
+                _stayOnWheel.SetVisible(true);
+                int next = frame.Profile.AcceptedOrders + 2;
+                _stayOnWheel.Label.text = _copy.Pick($"Заказ {next}", $"Order {next}");
+                _next.SetAction(StudioCommand.DeliverAndStartDish);
+                _next.SetBounds(390f, 238f, 306f, 122f);
+                Position(_next.Label.rectTransform, 29f, 20f, 248f, 61f);
+                _next.Label.resizeTextMinSize = 20;
+                _next.Label.text = _copy.GetTechnique(frame.FeaturedTechnique) + " →";
+            }
+
             Position(_reward.rectTransform, 492f, 0f, 130f, 86f);
             GlazeResult result = frame.Result;
             _resultNumber.text = $"{result.Score}%";
@@ -498,41 +470,11 @@ namespace AfterFiring.Presentation
 
         private void FitSafeArea()
         {
-            Rect area = Screen.safeArea;
-
-            if (Screen.width <= 0 || Screen.height <= 0 || area.width <= 0f || area.height <= 0f)
+            if (TryFit(_safeArea, _sheet, ref _lastArea, ref _lastSize) == false)
             {
                 return;
             }
 
-            bool isNewArea = area != _lastArea;
-
-            if (isNewArea)
-            {
-                _lastArea = area;
-                _safeArea.anchorMin = new Vector2(area.xMin / Screen.width, area.yMin / Screen.height);
-                _safeArea.anchorMax = new Vector2(area.xMax / Screen.width, area.yMax / Screen.height);
-                _safeArea.offsetMin = Vector2.zero;
-                _safeArea.offsetMax = Vector2.zero;
-            }
-
-            Vector2 size = _safeArea.rect.size;
-
-            if ((isNewArea == false && size == _lastSize) || size.x <= 0f || size.y <= 0f)
-            {
-                return;
-            }
-
-            _lastSize = size;
-            float scale = Mathf.Min(size.x / PageWidth, size.y / PageHeight);
-            _sheet.sizeDelta = size / scale;
-            _sheet.localScale = Vector3.one * scale;
-            _pause.localScale = _sheet.localScale * 1.16f;
-            _shop.localScale = _sheet.localScale;
-            Vector2 center = _safeArea.rect.center;
-            Vector3 local = _shade.InverseTransformPoint(_safeArea.TransformPoint(center));
-            _pause.anchoredPosition = local;
-            _shop.anchoredPosition = local;
             FitTable();
         }
 

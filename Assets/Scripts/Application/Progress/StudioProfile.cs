@@ -13,6 +13,9 @@ namespace AfterFiring.Application
         public int Kiln;
         public int Display;
         public int Fill;
+        public int Undo;
+        public int Sponge;
+        public int Service;
         public int Streak;
         public int CompletedWishes;
         public int[] CompletedDishes;
@@ -44,12 +47,33 @@ namespace AfterFiring.Application
             Kiln = Math.Clamp(Kiln, 0, UpgradeShop.MaxLevel);
             Display = Math.Clamp(Display, 0, UpgradeShop.MaxLevel);
             Fill = Math.Clamp(Fill, 0, UpgradeShop.MaxLevel);
+            Undo = Math.Clamp(Undo, 0, UpgradeShop.MaxLevel);
+            Sponge = Math.Clamp(Sponge, 0, UpgradeShop.MaxLevel);
+            Service = Math.Clamp(Service, 0, UpgradeShop.MaxLevel);
             Streak = Math.Clamp(Streak, 0, UpgradeShop.MaxStreak);
             CompletedWishes = Math.Clamp(CompletedWishes, 0, int.MaxValue - 1);
             BrushWidth = NormalizeWidth(BrushWidth);
             SpongeWidth = NormalizeWidth(SpongeWidth);
             Music = ClampVolume(Music);
             Effects = ClampVolume(Effects);
+        }
+
+        public int FindDraftIndex(int set, int order)
+        {
+            if (Drafts == null)
+            {
+                return -1;
+            }
+
+            for (int i = 0; i < Drafts.Length; i++)
+            {
+                if (Drafts[i].Set == set && Drafts[i].Order == order)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
         }
 
         public int GetLevel(Upgrade upgrade)
@@ -67,6 +91,15 @@ namespace AfterFiring.Application
 
                 case Upgrade.Fill:
                     return Fill;
+
+                case Upgrade.Undo:
+                    return Undo;
+
+                case Upgrade.Sponge:
+                    return Sponge;
+
+                case Upgrade.Service:
+                    return Service;
 
                 default:
                     throw new ArgumentOutOfRangeException(nameof(upgrade));

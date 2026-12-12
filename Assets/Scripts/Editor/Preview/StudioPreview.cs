@@ -1,3 +1,4 @@
+using AfterFiring.Infrastructure;
 using UnityEditor;
 using UnityEngine.SceneManagement;
 
@@ -5,7 +6,7 @@ namespace AfterFiring.Editor
 {
     public static class StudioPreview
     {
-        public const string ScenePath = "Assets/Scenes/AfterFiring.unity";
+        public const string ScenePath = StudioScenes.Entry;
 
         [InitializeOnLoadMethod]
         private static void Register()
@@ -16,7 +17,8 @@ namespace AfterFiring.Editor
 
         private static void OnPlayModeChanged(PlayModeStateChange state)
         {
-            if (state != PlayModeStateChange.ExitingEditMode || SceneManager.GetActiveScene().path != ScenePath ||
+            if (state != PlayModeStateChange.ExitingEditMode ||
+                StudioScenes.Contains(SceneManager.GetActiveScene().path) == false ||
                 PlayModeWindow.GetViewType() != PlayModeWindow.PlayModeViewTypes.GameView)
             {
                 return;

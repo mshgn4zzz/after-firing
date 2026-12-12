@@ -131,6 +131,7 @@ namespace AfterFiring.Application
                     SaveSettings();
                     Panel = StudioPanel.None;
                     Table = null;
+                    IsMixedOrder = false;
                     IsFree = false;
                     BeginOrder(CreateCommission());
                     Phase = StudioPhase.Cover;
@@ -212,6 +213,16 @@ namespace AfterFiring.Application
                     }
 
                     BeginOrder(Order);
+                    return true;
+
+                case StudioCommand.DeliverAndStartDish:
+
+                    if (Phase != StudioPhase.Result || IsFree || _featuredSet < 0)
+                    {
+                        return false;
+                    }
+
+                    AcceptOrder(true);
                     return true;
 
                 case StudioCommand.Next:
@@ -333,7 +344,7 @@ namespace AfterFiring.Application
                     }
 
                     _history.Capture(Coating, _record);
-                    _history.Commit();
+                    _history.Commit(_profile.Undo);
                     return Coating.Clear();
 
                 case StudioCommand.Undo:

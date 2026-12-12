@@ -1,0 +1,13 @@
+<linker>
+  <assembly fullname="AfterFiring.Application">
+    <type fullname="AfterFiring.Application.StudioSession" preserve="methods" />
+    <type fullname="AfterFiring.Application.StudioProfile" preserve="fields" />
+  </assembly>
+  <assembly fullname="AfterFiring.Infrastructure">
+    <type fullname="AfterFiring.Infrastructure.StudioPresenter" preserve="methods" />
+    <type fullname="AfterFiring.Infrastructure.PlayerPrefsStudioProgress" preserve="methods" />
+  </assembly>
+  <assembly fullname="DOTween.Modules">
+    <type fullname="DG.Tweening.DOTweenModuleUtils" preserve="methods" />
+  </assembly>
+</linker>

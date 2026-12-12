@@ -1,30 +1,41 @@
 using System;
 using System.Collections.Generic;
 using AfterFiring.Application;
+using AfterFiring.Art;
 using AfterFiring.Domain;
+using DG.Tweening;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace AfterFiring.Presentation
 {
     [DisallowMultipleComponent]
-    public partial class StudioView : MonoBehaviour, IStudioView
+    public partial class StudioView : MonoBehaviour, IStudioView, IDishArtwork
     {
-        private const float PageWidth = 1280f;
-        private const float PageHeight = 720f;
-        private const float TransitionSeconds = 0.30f;
-        private const float MeterWidth = 197f;
+        private const float PageWidth = 720f;
+        private const float PageHeight = 1280f;
 
-        private readonly Color _ink = new Color32(54, 35, 57, 255);
-        private readonly Color _secondary = new Color32(102, 75, 100, 255);
-        private readonly Color _accent = new Color32(101, 63, 117, 255);
-        private readonly Color _enamelText = new Color32(255, 246, 233, 255);
-        private readonly Color _line = new Color32(120, 83, 123, 80);
+        [SerializeField] private Texture2D _grain;
+
+        private readonly Rect _coverLip = new Rect(0f, 198f, 512f, 58f);
+        private readonly Rect _workshopLip = new Rect(344f, 134f, 160f, 54f);
+        private readonly Color _ink = new Color32(24, 48, 65, 255);
+        private readonly Color _paper = new Color32(255, 249, 235, 255);
+        private readonly Color _clay = new Color32(255, 171, 120, 255);
+        private readonly Color _secondary = new Color32(66, 79, 81, 255);
+        private readonly Color _accent = new Color32(31, 90, 101, 255);
+        private readonly Color _line = new Color32(50, 89, 99, 80);
         private readonly List<StudioControl> _controls = new List<StudioControl>();
-        private readonly GlazeChip[] _chips = new GlazeChip[3];
-        private readonly RectTransform[] _meterBars = new RectTransform[3];
-        private readonly UnityEngine.UI.Text[] _meterNumbers = new UnityEngine.UI.Text[3];
+        private readonly List<StudioRange> _sliders = new List<StudioRange>();
+        private readonly StudioCopy _copy = new StudioCopy();
 
+        private StudioMarks _atlas;
+        private RectTransform _rim;
+        private RawImage _rimSurface;
         private Texture2D _transfers;
+        private Material _swatchMaterial;
+        private Texture2D _coin;
+        private Font _buttonFont;
         private Font _displayFont;
         private Font _textFont;
         private RectTransform _safeArea;
@@ -36,81 +47,74 @@ namespace AfterFiring.Presentation
         private RectTransform _firing;
         private RectTransform _result;
         private CanvasGroup _phaseGroup;
-        private OrderSketch _sketch;
-        private StudioRange _speed;
-        private StudioControl _clear;
-        private StudioControl _fire;
-        private EnamelPlate _fireFace;
-        private UnityEngine.UI.Text _title;
-        private UnityEngine.UI.Text _lead;
-        private UnityEngine.UI.Text _beginText;
-        private UnityEngine.UI.Text _orderCounter;
-        private UnityEngine.UI.Text _orderTitle;
-        private UnityEngine.UI.Text _brief;
-        private UnityEngine.UI.Text _glazeHint;
-        private UnityEngine.UI.Text _speedValue;
-        private UnityEngine.UI.Text _heatLabel;
-        private UnityEngine.UI.Text _resultNumber;
-        private UnityEngine.UI.Text _resultNote;
-        private UnityEngine.UI.Text _nextText;
-        private UnityEngine.UI.Text _heatValue;
-        private KilnDial _heatDial;
         private StudioFrame _frame;
         private Rect _lastArea;
         private Vector2 _lastSize;
-        private float _transitionAge;
+        private Tween _transition;
         private int _heatPercent = -1;
         private bool _isReady;
-        private bool _hasFrame;
 
         public event Action<StudioAction> Requested;
 
         private void Awake()
         {
-            _transfers = Resources.Load<Texture2D>("AfterFiringHud/WorkshopTransfers");
-            _displayFont = Resources.Load<Font>("AfterFiringFonts/CormorantGaramond-SemiBold");
-            _textFont = Resources.Load<Font>("AfterFiringFonts/GolosText-Medium");
-            if (_transfers == null || _displayFont == null || _textFont == null)
+            _atlas = new StudioMarks();
+            _transfers = Resources.Load<Texture2D>("AfterFiringHud/Glaze");
+            _coin = Resources.Load<Texture2D>("AfterFiringHud/Coin");
+            _buttonFont = Resources.Load<Font>("AfterFiringFonts/ShantellSans-ExtraBoldBrush");
+            _displayFont = Resources.Load<Font>("AfterFiringFonts/Pacifico-Regular");
+            _textFont = Resources.Load<Font>("AfterFiringFonts/ShantellSans-DemiBoldBrush");
+            Shader swatch = Resources.Load<Shader>("AfterFiringHud/Sample");
+
+            if (_transfers == null || _grain == null || _coin == null || _buttonFont == null ||
+                _displayFont == null || _textFont == null || swatch == null)
             {
-                Debug.LogError("After Firing requires the sample atlas and two HUD fonts.", this);
-                return;
+                throw new InvalidOperationException("Missing glaze textures, shader or workshop fonts.");
             }
 
+            _swatchMaterial = new Material(swatch);
+            _swatchMaterial.SetTexture("_Microstructure", _grain);
             BuildSheet();
             FitSafeArea();
             _isReady = true;
         }
 
-        private void Update()
+        private void OnEnable()
         {
-            if (_isReady == false)
-            {
-                return;
-            }
+            Canvas.preWillRenderCanvases += FitSafeArea;
+        }
 
-            FitSafeArea();
-            if (_transitionAge >= TransitionSeconds)
-            {
-                return;
-            }
-
-            _transitionAge = Mathf.Min(TransitionSeconds, _transitionAge + Time.deltaTime);
-            float easing = Mathf.SmoothStep(0f, 1f, _transitionAge / TransitionSeconds);
-            _phaseGroup.alpha = Mathf.Lerp(0.67f, 1f, easing);
-            _phaseGroup.transform.localPosition = new Vector3(0f, -6f * (1f - easing), 0f);
+        private void OnDisable()
+        {
+            Canvas.preWillRenderCanvases -= FitSafeArea;
         }
 
         private void OnDestroy()
         {
+            _transition?.Kill();
+
             foreach (StudioControl action in _controls)
             {
                 action.Requested -= OnRequested;
             }
 
-            if (_speed != null)
+            foreach (StudioRange slider in _sliders)
             {
-                _speed.Requested -= OnRequested;
+                slider.Requested -= OnRequested;
             }
+
+            if (_speedInput != null)
+            {
+                _speedInput.Requested -= OnRequested;
+            }
+
+            DisposeTable();
+            Destroy(_swatchMaterial);
+        }
+
+        public void SetGrain(Texture2D grain)
+        {
+            _grain = grain;
         }
 
         public void Render(StudioFrame frame)
@@ -120,128 +124,294 @@ namespace AfterFiring.Presentation
                 return;
             }
 
-            bool isNewPhase = _hasFrame == false || _frame.Phase != frame.Phase;
-            bool isNewOrder = _hasFrame == false || _frame.OrderIndex != frame.OrderIndex;
-            bool isNewSelection = _hasFrame == false || _frame.GlazeIndex != frame.GlazeIndex;
-            bool isNewCoating = _hasFrame == false || _frame.IsPainted != frame.IsPainted;
-            bool isNewSpeed = _hasFrame == false || _frame.Spin01 != frame.Spin01;
+            bool isNewPhase = _frame.Order != frame.Order || _frame.Phase != frame.Phase;
+            bool isNewCopy = isNewPhase || _frame.IsRussian != frame.IsRussian;
+            bool isNewPanel = _frame.Panel != frame.Panel;
+            bool isNewBalance = _frame.Profile.Balance != frame.Profile.Balance;
+            bool isNewTool = _frame.Tool != frame.Tool || _frame.Tip != frame.Tip;
+            bool isNewSize = isNewCopy || isNewTool || _frame.StrokeSize != frame.StrokeSize;
+            bool isNewTools = isNewCopy || isNewTool || _frame.GlazeIndex != frame.GlazeIndex ||
+                _frame.IsGuideVisible != frame.IsGuideVisible || _frame.IsPainted != frame.IsPainted ||
+                _frame.IsUndoAvailable != frame.IsUndoAvailable || _frame.FillsLeft != frame.FillsLeft;
+            bool isNewProgress = isNewTools || _frame.Coverage.Equals(frame.Coverage) == false ||
+                _frame.Strokes.IsMissed != frame.Strokes.IsMissed ||
+                frame.Wish == OrderWish.FewStrokes && _frame.Strokes.Count != frame.Strokes.Count;
+            bool isNewSpeed = isNewPhase || _frame.Spin01 != frame.Spin01;
+            bool isStopped = _frame.Spin01 > WheelSpeed.StopThreshold && frame.Spin01 <= WheelSpeed.StopThreshold;
+            _copy.IsRussian = frame.IsRussian;
+            bool isNewHint = isNewCopy || isNewPanel || isNewTool ||
+                _frame.IsGuideVisible != frame.IsGuideVisible || _frame.IsPainted != frame.IsPainted;
+            bool isNewSpill = frame.Coverage.IsOutsideContour && _frame.Coverage.IsOutsideContour == false;
             _frame = frame;
-            _hasFrame = true;
 
-            if (isNewPhase || isNewOrder)
+            if (isNewSize)
             {
-                _transitionAge = 0f;
+                RenderSizes(frame);
+            }
+
+            RenderHint(frame, isNewHint, isStopped, isNewSpill);
+
+            if (isNewPhase)
+            {
+                _transition?.Kill();
+                _phaseGroup.alpha = 0.62f;
+                _transition = DOTween.To(ReadOpacity, SetOpacity, 1f, 0.24f);
+            }
+
+            if (isNewCopy || isNewPanel || frame.IsPaused)
+            {
+                RenderPanels(frame);
+            }
+
+            if (isNewCopy || isNewBalance)
+            {
+                _balance.text = StudioCopy.FormatCompactCoins(frame.Profile.Balance);
+            }
+
+            if (frame.Phase == StudioPhase.Table || frame.Phase == StudioPhase.Album)
+            {
+                if (isNewCopy)
+                {
+                    RenderPhase(frame);
+                }
+
+                RenderTable(frame, isNewCopy || isNewPanel);
+                return;
+            }
+
+            if (isNewPhase && _tableRoot != null)
+            {
+                _tableRoot.gameObject.SetActive(false);
+                _archive.ClearPreviews();
+                _albumPage = -1;
+            }
+
+            if (isNewCopy)
+            {
                 RenderPhase(frame);
             }
 
-            switch (frame.Phase)
+            if (frame.Phase == StudioPhase.Painting)
             {
-                case StudioPhase.Painting:
-                    RenderPainting(frame, isNewPhase || isNewSelection,
-                        isNewPhase || isNewCoating, isNewPhase || isNewSpeed);
-                    break;
+                if (isNewTools)
+                {
+                    RenderPainting(frame);
+                }
 
-                case StudioPhase.Firing:
-                    RenderFiring(frame.Heat01);
-                    break;
+                if (isNewProgress)
+                {
+                    RenderProgress(frame);
+                }
+
+                if (isNewSpeed)
+                {
+                    _speed.SetLevel(frame.Spin01);
+                    int speed = Mathf.RoundToInt(frame.Spin01 * 100f);
+                    _speedValue.text = $"{speed}%";
+                }
             }
+            else if (frame.Phase == StudioPhase.Firing)
+            {
+                RenderFiring(frame.Heat01);
+            }
+        }
+
+        private float ReadOpacity()
+        {
+            return _phaseGroup.alpha;
+        }
+
+        private void SetOpacity(float opacity)
+        {
+            _phaseGroup.alpha = opacity;
         }
 
         private void RenderPhase(StudioFrame frame)
         {
-            bool isCover = frame.Phase == StudioPhase.Cover || frame.Phase == StudioPhase.Complete;
+            bool isCover = frame.Phase == StudioPhase.Cover;
+            bool isPainting = frame.Phase == StudioPhase.Painting;
             _cover.gameObject.SetActive(isCover);
-            _orderPanel.gameObject.SetActive(isCover == false);
-            _palette.gameObject.SetActive(frame.Phase == StudioPhase.Painting);
-            _painting.gameObject.SetActive(frame.Phase == StudioPhase.Painting);
-            _firing.gameObject.SetActive(frame.Phase == StudioPhase.Firing);
-            _result.gameObject.SetActive(frame.Phase == StudioPhase.Result);
+            _header.anchoredPosition = new Vector2(0f, -8f);
+            _rim.sizeDelta = new Vector2(0f, 72f);
+            _rimSurface.uvRect = GlazeChip.GetRegion(_workshopLip);
 
             if (isCover)
             {
-                RenderCover(frame);
+                _header.anchoredPosition = new Vector2(0f, -34f);
+                _rim.sizeDelta = new Vector2(0f, 96f);
+                _rimSurface.uvRect = GlazeChip.GetRegion(_coverLip);
+            }
+
+            bool isDishes = frame.Phase == StudioPhase.Table || frame.Phase == StudioPhase.Album;
+            bool isOrderVisible = isCover == false && isDishes == false && (isPainting || frame.IsFree == false);
+            _orderPanel.gameObject.SetActive(isOrderVisible);
+            _palette.gameObject.SetActive(isPainting);
+            _painting.gameObject.SetActive(isPainting);
+            _firing.gameObject.SetActive(frame.Phase == StudioPhase.Firing);
+            _result.gameObject.SetActive(frame.Phase == StudioPhase.Result);
+            _shopButton.SetAvailable(frame.Phase != StudioPhase.Firing);
+
+            if (isDishes)
+            {
+                return;
+            }
+
+            if (isCover)
+            {
+                RenderCover(frame.Profile);
                 return;
             }
 
             GlazeOrder order = frame.Order;
-            _orderCounter.text = $"Заказ {frame.OrderIndex + 1} из {frame.OrderCount}";
-            int titleSize = 43;
-            if (order.Form == VesselForm.Vase)
-            {
-                titleSize = 36;
-            }
+            int number = frame.Profile.AcceptedOrders + 1;
+            string form = _copy.GetForm(order.Form);
+            _orderCounter.text = _copy.Pick($"Заказ {number}  ·  {form}", $"Order {number}  ·  {form}");
+            _orderTitle.text = _copy.GetTitle(order.Motif);
+            _brief.text = "";
+            _sketch.SetOrder(order, frame.IsFree);
+            _guide.SetVisible(isPainting && frame.IsFree == false);
+            _nextForm.SetVisible(isPainting && frame.IsFree && frame.IsPainted == false);
+            _swap.SetVisible(isPainting && frame.IsFree && frame.IsPainted);
 
-            _orderTitle.fontSize = titleSize;
-            _orderTitle.resizeTextMinSize = Mathf.FloorToInt(titleSize * 0.81f);
-            _orderTitle.resizeTextMaxSize = titleSize;
-            _orderTitle.text = order.Title;
-            _brief.text = order.Brief;
-            _sketch.SetOrder(order);
-            _glazeHint.text = $"Для заказа: {GlazePalette.GetName(order.FirstGlaze).ToLowerInvariant()} и " +
-                GlazePalette.GetName(order.SecondGlaze).ToLowerInvariant();
+            if (frame.IsFree)
+            {
+                _orderCounter.text = _copy.Pick("Свободная роспись", "Free painting");
+                _orderTitle.text = form;
+                _swap.Label.text = _copy.Pick("Сменить цвета", "Swap colours");
+                _nextForm.Label.text = _copy.Pick("Сменить форму", "Change shape");
+            }
 
             if (frame.Phase == StudioPhase.Result)
             {
                 RenderResult(frame);
             }
-        }
 
-        private void RenderCover(StudioFrame frame)
-        {
-            if (frame.Phase == StudioPhase.Complete)
-            {
-                _title.text = "Серия\nготова";
-                _lead.text = $"Обожжено {frame.CompletedCount} из {frame.OrderCount}. " +
-                    "Можно снова взять первый заказ и попробовать другой слой.";
-                _beginText.text = "Новая серия";
-                return;
-            }
+            _heatTitle.text = _copy.Pick("В печи", "In the kiln");
+            _speedTitle.text = _copy.Pick("Скорость", "Speed");
+            _clear.Label.text = _copy.Pick("Смыть", "Wash");
+            _undo.Label.text = _copy.Pick("Отмена", "Undo");
+            _fire.Label.text = _copy.Pick("Обжечь", "Fire clay");
 
-            _title.text = "После\nобжига";
-            _lead.text = "Распишите глину на круге и посмотрите, как глазурь меняется в печи.";
-            _beginText.text = "Первый заказ";
-            if (frame.CompletedCount >= frame.OrderCount)
+            for (int channel = 0; channel < _chips.Length; channel++)
             {
-                _beginText.text = "Новая серия";
-            }
-            else if (frame.CompletedCount > 0)
-            {
-                _lead.text = $"Принято заказов: {frame.CompletedCount} из {frame.OrderCount}.";
-                _beginText.text = "Продолжить серию";
+                Pigment pigment = order.GetPigment(channel);
+                _chips[channel].color = GlazePalette.GetColor(pigment);
+                _chipNames[channel].text = _copy.GetPigment(pigment);
             }
         }
 
-        private void RenderPainting(StudioFrame frame, bool isNewSelection, bool isNewCoating, bool isNewSpeed)
+        private void RenderCover(StudioProfile profile)
         {
-            if (isNewSelection)
+            _title.text = _copy.Pick("После обжига", "After Firing");
+            _begin.Label.text = _copy.Pick("Играть", "Play");
+            _free.Label.text = _copy.Pick("Свободная роспись", "Free painting");
+
+            if (profile.AcceptedOrders > 0)
             {
-                for (int glaze = 0; glaze < _chips.Length; glaze++)
+                int number = profile.AcceptedOrders + 1;
+                _begin.Label.text = _copy.Pick($"Заказ {number}", $"Order {number}");
+            }
+        }
+
+        private void RenderPainting(StudioFrame frame)
+        {
+            for (int i = 0; i < _tools.Length; i++)
+            {
+                Color ink = _paper;
+                bool isSelected = i == (int)frame.Tool;
+                BrushTip tip = BrushTip.Standard;
+
+                if (isSelected)
                 {
-                    _chips[glaze].SetSelected(glaze == frame.GlazeIndex);
+                    ink = _clay;
+                    tip = frame.Tip;
+                }
+
+                _tools[i].Label.text = _copy.GetToolName((PaintTool)i, tip);
+                _tools[i].SetColors(Color.clear, ink);
+                _toolMarks[i].color = ink;
+                _toolLines[i].gameObject.SetActive(isSelected);
+                _toolLines[i].color = GlazePalette.GetColor(frame.Order.GetPigment(frame.GlazeIndex));
+            }
+
+            _tools[(int)PaintTool.Stencil].SetVisible(frame.IsFree == false);
+            _tools[(int)PaintTool.Detail].SetVisible(frame.IsFree);
+            _tools[(int)PaintTool.Stamp].SetVisible(frame.IsFree);
+            StudioButton fill = _tools[(int)PaintTool.Fill];
+            fill.SetVisible(frame.IsFree == false);
+            fill.SetAvailable(frame.FillsLeft > 0);
+            _fillCount.text = frame.FillsLeft.ToString();
+            _clear.SetAvailable(frame.IsPainted);
+            _fire.SetAvailable(frame.IsPainted, 0.72f);
+
+            if (frame.IsPainted)
+            {
+                _fire.SetColors(_clay, _ink);
+            }
+            else
+            {
+                _fire.SetColors(new Color32(231, 211, 183, 255), _ink);
+            }
+
+            _undo.SetAvailable(frame.IsUndoAvailable);
+            _nextForm.SetVisible(frame.IsFree && frame.IsPainted == false);
+            _swap.SetVisible(frame.IsFree && frame.IsPainted);
+            _guide.Label.text = _copy.Pick("Показать узор", "Show pattern");
+
+            if (frame.IsGuideVisible)
+            {
+                _guide.Label.text = _copy.Pick("Скрыть узор", "Hide pattern");
+            }
+        }
+
+        private void RenderProgress(StudioFrame frame)
+        {
+            int required = 0;
+            int complete = 0;
+
+            for (int channel = 0; channel < _chips.Length; channel++)
+            {
+                bool isSelected = channel == frame.GlazeIndex && frame.Tool != PaintTool.Sponge;
+                bool isRequired = frame.IsFree == false && frame.Order.GetArea(channel) > 0;
+                int percent = frame.Coverage.GetPercent(channel);
+                _chips[channel].SetSelected(isSelected);
+                _rings[channel].SetState(isRequired && percent < 100, isSelected, percent);
+                _checks[channel].gameObject.SetActive(isRequired && percent == 100);
+                _chipNames[channel].gameObject.SetActive(isSelected);
+
+                if (isRequired)
+                {
+                    required++;
+                    complete += percent;
                 }
             }
 
-            if (isNewCoating)
+            if (required > 0)
             {
-                _fire.SetAvailable(frame.IsPainted);
-                _clear.gameObject.SetActive(frame.IsPainted);
-                _fireFace.color = Color.white;
-                if (frame.IsPainted == false)
-                {
-                    _fireFace.color = new Color32(178, 153, 183, 199);
-                }
-            }
+                int percent = complete / required;
+                _brief.text = "";
 
-            if (isNewSpeed)
-            {
-                _speed.SetValue(frame.Spin01);
-                _speedValue.text = $"{Mathf.RoundToInt(frame.Spin01 * 100f)}%";
+                if (percent > 0)
+                {
+                    _brief.text = _copy.Pick($"Готово на {percent}%", $"{percent}% painted");
+                }
+
+                if (frame.Wish != OrderWish.None && frame.Strokes.IsMissed == false)
+                {
+                    if (percent > 0)
+                    {
+                        _brief.text += "\n";
+                    }
+
+                    _brief.text += _copy.GetWish(frame.Wish, frame.Strokes.Count);
+                }
             }
         }
 
         private void RenderFiring(float heat)
         {
             int percent = Mathf.RoundToInt(Mathf.Clamp01(heat) * 100f);
+
             if (percent != _heatPercent)
             {
                 _heatPercent = percent;
@@ -249,59 +419,95 @@ namespace AfterFiring.Presentation
                 _heatDial.SetLevel(percent / 100f);
             }
 
-            string label = "Печь набирает жар";
-            if (heat >= 0.37f)
-            {
-                label = "Глазурь плавится";
-            }
+            string label = _copy.Pick("Печь нагревается", "Heating up");
 
             if (heat >= 0.75f)
             {
-                label = "Цвет проступает";
+                label = _copy.Pick("Цвет проступает", "Colours emerge");
+            }
+            else if (heat >= 0.37f)
+            {
+                label = _copy.Pick("Глазурь плавится", "Glaze melts");
             }
 
-            if (_heatLabel.text != label)
-            {
-                _heatLabel.text = label;
-            }
+            _heatLabel.text = label;
         }
 
         private void RenderResult(StudioFrame frame)
         {
-            GlazeResult result = frame.Result;
-            _resultNumber.text = result.Score.ToString();
-            SetMetric(0, result.Band01);
-            SetMetric(1, result.Rim01);
-            SetMetric(2, result.Mix01);
-            _resultNote.text = "Глазурь легла без заметных подтёков.";
-            if (result.Runs01 > 0.08f)
+            _resultTitle.text = _copy.Pick("Сходство", "Match");
+            _retry.Label.text = _copy.Pick("Ещё раз", "Try again");
+            _next.Label.text = _copy.Pick("Сдать заказ", "Deliver");
+            _rewardCoin.gameObject.SetActive(frame.IsFree == false);
+            _metrics.gameObject.SetActive(frame.IsFree == false);
+            _resultNote.gameObject.SetActive(frame.IsFree == false);
+            _resultNumber.gameObject.SetActive(frame.IsFree == false);
+
+            if (frame.IsFree)
             {
-                _resultNote.text = "Подтёки видны там, где слой был толще.";
+                _result.sizeDelta = new Vector2(PageWidth, 268f);
+                _resultTitle.text = _copy.GetForm(frame.Order.Form);
+                _reward.text = _copy.Pick("Готово!", "Done!");
+                Position(_reward.rectTransform, 356f, 0f, 316f, 86f);
+                _retry.SetTop(116f);
+                _next.SetTop(116f);
+                _next.Label.text = _copy.Pick("Другая форма", "Next shape");
+                return;
             }
 
-            _nextText.text = "Следующий заказ";
-            if (frame.OrderIndex + 1 == frame.OrderCount)
+            _result.sizeDelta = new Vector2(PageWidth, 368f);
+            _retry.SetTop(238f);
+            _next.SetTop(238f);
+            Position(_reward.rectTransform, 492f, 0f, 130f, 86f);
+            GlazeResult result = frame.Result;
+            _resultNumber.text = $"{result.Score}%";
+            _metricNames[0].text = _copy.Pick("Покрытие", "Coverage");
+            _metricNames[1].text = _copy.Pick("Цвета", "Colours");
+            _metricNames[2].text = _copy.Pick("В контуре", "Precision");
+            _reward.text = "+" + StudioCopy.FormatCoins(frame.Reward);
+            SetMetric(0, result.Coverage01);
+            SetMetric(1, result.Color01);
+            SetMetric(2, result.Precision01);
+            _resultNote.text = _copy.GetAdvice(result);
+
+            if (frame.WishBonus > 0)
             {
-                _nextText.text = "Завершить серию";
+                _resultNote.text = _copy.GetWishResult(frame.Profile.CompletedWishes, frame.WishBonus);
+            }
+            else if (result.Score >= UpgradeShop.StreakTarget)
+            {
+                int extra = UpgradeShop.GetStreakBonus(result.Score, frame.Profile.Streak);
+
+                if (extra > 0)
+                {
+                    _resultNote.text = _copy.Pick($"Бонус за серию  +{extra}", $"Streak bonus  +{extra}");
+                }
+                else
+                {
+                    _resultNote.text = _copy.Pick("Бонус за 90% в следующем заказе",
+                        "Score 90% on the next order for a bonus");
+                }
             }
         }
 
         private void SetMetric(int index, float value)
         {
-            float width = MeterWidth * Mathf.Clamp01(value);
-            _meterBars[index].SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
-            _meterNumbers[index].text = $"{Mathf.RoundToInt(value * 100f)}%";
+            int percent = Mathf.RoundToInt(value * 100f);
+            _meterNumbers[index].text = $"{percent}%";
         }
 
         private void FitSafeArea()
         {
             Rect area = Screen.safeArea;
+
             if (Screen.width <= 0 || Screen.height <= 0 || area.width <= 0f || area.height <= 0f)
             {
                 return;
             }
 
-            if (area != _lastArea)
+            bool isNewArea = area != _lastArea;
+
+            if (isNewArea)
             {
                 _lastArea = area;
                 _safeArea.anchorMin = new Vector2(area.xMin / Screen.width, area.yMin / Screen.height);
@@ -311,15 +517,23 @@ namespace AfterFiring.Presentation
             }
 
             Vector2 size = _safeArea.rect.size;
-            if (size == _lastSize || size.x <= 0f || size.y <= 0f)
+
+            if ((isNewArea == false && size == _lastSize) || size.x <= 0f || size.y <= 0f)
             {
                 return;
             }
 
             _lastSize = size;
             float scale = Mathf.Min(size.x / PageWidth, size.y / PageHeight);
-            _sheet.sizeDelta = new Vector2(size.x / scale, PageHeight);
+            _sheet.sizeDelta = size / scale;
             _sheet.localScale = Vector3.one * scale;
+            _pause.localScale = _sheet.localScale * 1.16f;
+            _shop.localScale = _sheet.localScale;
+            Vector2 center = _safeArea.rect.center;
+            Vector3 local = _shade.InverseTransformPoint(_safeArea.TransformPoint(center));
+            _pause.anchoredPosition = local;
+            _shop.anchoredPosition = local;
+            FitTable();
         }
 
         private void ConnectControl(StudioControl control)
@@ -330,6 +544,11 @@ namespace AfterFiring.Presentation
 
         private void OnRequested(StudioAction action)
         {
+            if (TryUseGallery(action))
+            {
+                return;
+            }
+
             Requested?.Invoke(action);
         }
     }

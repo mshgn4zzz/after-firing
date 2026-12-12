@@ -1,5 +1,6 @@
 using System;
 using AfterFiring.Application;
+using AfterFiring.Art;
 using UnityEngine;
 using VContainer;
 using VContainer.Unity;
@@ -33,6 +34,7 @@ namespace AfterFiring.Infrastructure
             }
 
             IStudioFeedback[] feedback = Array.Empty<IStudioFeedback>();
+
             if (_feedback != null)
             {
                 if ((_feedback is IStudioFeedback effects) == false)
@@ -43,7 +45,13 @@ namespace AfterFiring.Infrastructure
                 feedback = new[] { effects };
             }
 
+            if ((_view is IDishArtwork artwork) == false)
+            {
+                throw new InvalidOperationException("The workshop view must provide the glaze for the dish stand.");
+            }
+
             builder.RegisterInstance(view);
+            builder.RegisterInstance(artwork);
             builder.RegisterInstance(feedback);
             builder.Register<IStudioProgress, PlayerPrefsStudioProgress>(Lifetime.Singleton);
             builder.Register<StudioSession>(Lifetime.Singleton);

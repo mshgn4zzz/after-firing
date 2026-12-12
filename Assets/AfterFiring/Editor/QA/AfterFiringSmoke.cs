@@ -9,11 +9,8 @@ namespace AfterFiring.Editor.QA
 {
     public static class AfterFiringSmoke
     {
-        public const string ScenePath = "Assets/AfterFiring/Scenes/AfterFiring.unity";
         public const string ArmedSessionKey = "AfterFiring.QA.Armed";
         public const string CaptureSessionKey = "AfterFiring.QA.CaptureDirectory";
-
-        public const string ProgressSessionKey = "AfterFiring.QA.Progress";
 
         public static void Run()
         {
@@ -24,10 +21,13 @@ namespace AfterFiring.Editor.QA
 
             try
             {
-                string key = PlayerPrefsStudioProgress.AcceptedOrdersKey;
-                SessionState.SetInt(ProgressSessionKey, PlayerPrefs.GetInt(key, -1));
-                PlayerPrefs.DeleteKey(key);
-                EditorSceneManager.OpenScene(ScenePath);
+                CheckTarget();
+                var progress = new PlayerPrefsStudioProgress();
+                progress.VerifyTestProfile();
+                PlayerPrefsStudioProgress.ClearTestProfile();
+                Debug.Log("Workshop smoke uses isolated QA profile and order keys.");
+                EditorSceneManager.OpenScene(StudioPreview.ScenePath);
+                PlayModeWindow.SetCustomRenderingResolution(720, 720, "After Firing");
                 SessionState.SetString(CaptureSessionKey, ReadCaptureDirectory(Environment.GetCommandLineArgs()));
                 SessionState.SetBool(ArmedSessionKey, true);
                 Resume();
@@ -38,6 +38,30 @@ namespace AfterFiring.Editor.QA
                 Debug.LogException(exception);
                 EditorApplication.Exit(1);
             }
+        }
+
+        private static void CheckTarget()
+        {
+            BuildTarget target = EditorUserBuildSettings.activeBuildTarget;
+            string requested = Environment.GetEnvironmentVariable("AF_TARGET");
+
+            if (string.IsNullOrEmpty(requested) == false && target.ToString() != requested)
+            {
+                throw new InvalidOperationException($"Requested {requested}, but the editor is using {target}.");
+            }
+
+            if (target == BuildTarget.Android)
+            {
+                const string plugin = "Assets/Plugins/Android/GlazeTouch.androidlib";
+                var importer = AssetImporter.GetAtPath(plugin) as PluginImporter;
+
+                if (importer == null || importer.GetCompatibleWithPlatform(target) == false)
+                {
+                    throw new InvalidOperationException("The Android haptics library was not imported for Android.");
+                }
+            }
+
+            Debug.Log($"PASS Play Mode target {target}.");
         }
 
         [InitializeOnLoadMethod]
@@ -53,6 +77,7 @@ namespace AfterFiring.Editor.QA
         private static string ReadCaptureDirectory(string[] arguments)
         {
             int optionIndex = Array.IndexOf(arguments, "-afterFiringCaptures");
+
             if (optionIndex < 0)
             {
                 return "";

@@ -41,7 +41,7 @@ Shader "After Firing/Kiln Halo"
                 Varyings output;
                 output.positionCS = TransformObjectToHClip(input.positionOS);
                 output.uv = input.uv;
-                output.color = input.color;
+                output.color = input.color * unity_SpriteColor;
                 return output;
             }
 
@@ -49,7 +49,7 @@ Shader "After Firing/Kiln Halo"
             {
                 half4 glaze = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv) * input.color;
                 float2 center = (input.uv - float2(0.741, 0.2575)) / float2(0.201, 0.1725);
-                half falloff = 1.0h - smoothstep(0.55, 1.0, dot(center, center));
+                half falloff = 1.0h - smoothstep(0.0, 0.90, dot(center, center));
                 half opacity = glaze.a * falloff;
                 return half4(glaze.rgb * opacity, opacity);
             }

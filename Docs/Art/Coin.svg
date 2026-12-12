@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="edge" x1="0" x2=".28" y1="0" y2="1">
+      <stop stop-color="#fff5a9"/><stop offset=".54" stop-color="#ffce41"/><stop offset="1" stop-color="#ee871c"/>
+    </linearGradient>
+    <linearGradient id="gold" x2=".4" y2="1">
+      <stop stop-color="#ffba25"/><stop offset=".7" stop-color="#ffdc58"/><stop offset="1" stop-color="#fff282"/>
+    </linearGradient>
+    <path id="drop" d="M32 13C28 20 21 24 21 33A11 11 0 1 0 43 33C43 26 36 20 32 13Z"/>
+  </defs>
+  <circle fill="#a9541c" cx="32" cy="34" r="29"/>
+  <circle fill="url(#edge)" cx="32" cy="30" r="29"/>
+  <circle fill="url(#gold)" stroke="#d47419" stroke-width="2.6" cx="32" cy="30" r="21.4"/>
+  <use href="#drop" transform="translate(0 2)" fill="#fff5ae"/>
+  <use href="#drop" fill="#dc7516"/>
+  <path d="M8 24Q10 14 23 7" stroke="#fff9cd" stroke-linecap="round" stroke-width="3.3" fill="none"/>
+  <circle cx="30" cy="5" r="1.8" fill="#fff"/>
+</svg>

@@ -746,7 +746,7 @@ Camera:
   m_Enabled: 1
   serializedVersion: 2
   m_ClearFlags: 2
-  m_BackGroundColor: {r: 0.7764706, g: 0.7058824, b: 0.85490197, a: 1}
+  m_BackGroundColor: {r: 0.09411765, g: 0.1882353, b: 0.25490198, a: 1}
   m_projectionMatrixMode: 1
   m_GateFitMode: 2
   m_FOVAxisMode: 0
@@ -771,7 +771,7 @@ Camera:
   far clip plane: 60
   field of view: 60
   orthographic: 1
-  orthographic size: 1.92
+  orthographic size: 3.04
   m_Depth: 0
   m_CullingMask:
     serializedVersion: 2
@@ -848,7 +848,7 @@ Transform:
   m_GameObject: {fileID: 450243634}
   serializedVersion: 2
   m_LocalRotation: {x: 0.1408781, y: 0, z: 0, w: 0.99002695}
-  m_LocalPosition: {x: 0, y: 3.1, z: -6.3}
+  m_LocalPosition: {x: 0, y: 4.71, z: -12.6}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1451,7 +1451,7 @@ AudioSource:
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: 249f376ba0d483bf78ec78e6de62636c, type: 3}
   m_PlayOnAwake: 1
-  m_Volume: 0.21
+  m_Volume: 0
   m_Pitch: 1
   Loop: 1
   Mute: 0
@@ -4492,6 +4492,7 @@ MonoBehaviour:
   _signals: {fileID: 1627066659}
   _kiln: {fileID: 8300000, guid: 89310706224b7a07c965c9776cccf765, type: 3}
   _cup: {fileID: 8300000, guid: 425b29968dca1ad1ab00d3fefbea7bc9, type: 3}
+  _breakers: {fileID: 8300000, guid: b216237f590347738ccce32034594102, type: 3}
 --- !u!82 &1627066659
 AudioSource:
   m_ObjectHideFlags: 0
@@ -4686,6 +4687,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 98ec74171cec972e0b14a02abda5afce, type: 3}
   m_Name:
   m_EditorClassIdentifier: AfterFiring.Presentation::AfterFiring.Presentation.StudioView
+  _grain: {fileID: 2800000, guid: e48efb7b23b9b16cdaa504406a5a2861, type: 3}
 --- !u!4 &1858641717
 Transform:
   m_ObjectHideFlags: 0
@@ -4762,6 +4764,15 @@ MonoBehaviour:
   - {fileID: 4300000, guid: 6491d5e94180fd87491a68044a4936f3, type: 2}
   - {fileID: 4300000, guid: 23dda03922039d59d967741ef77472e7, type: 2}
   - {fileID: 4300000, guid: 914459cc32bdebba3a295c446a8b1f99, type: 2}
+  - {fileID: 4300000, guid: f8db7cffb73bb6b4fa2496710116bc8b, type: 2}
+  - {fileID: 4300000, guid: 006bbf563733fd6deaa5a7e44d89122b, type: 2}
+  - {fileID: 4300000, guid: 5cc977e072b4ebd89b0a0969a9c30557, type: 2}
+  - {fileID: 4300000, guid: dc00f8384a1f2d919b0d42288a8349ef, type: 2}
+  - {fileID: 4300000, guid: cdaceee6ccba9544c99472215f7c058a, type: 2}
+  - {fileID: 4300000, guid: b6635149b8b893b4eb7ea7ae0ddbfd33, type: 2}
+  - {fileID: 4300000, guid: a35ab73e65596cf969429843c63318da, type: 2}
+  - {fileID: 4300000, guid: 3d47209563b397824b446f98198c2d4f, type: 2}
+  - {fileID: 4300000, guid: c9c5cdf11fe0ec31e9b06925f5adecb8, type: 2}
   _sound: {fileID: 1627066658}
   _heatDisplay: {fileID: 381755826}
 --- !u!4 &2109004144

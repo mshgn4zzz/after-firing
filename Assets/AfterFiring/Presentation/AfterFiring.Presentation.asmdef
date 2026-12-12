@@ -1,6 +1,6 @@
 {
   "name": "AfterFiring.Presentation",
   "rootNamespace": "AfterFiring.Presentation",
-  "references": ["AfterFiring.Application", "AfterFiring.Domain", "UnityEngine.UI"],
+  "references": ["AfterFiring.Application", "AfterFiring.Art", "UniTask", "AfterFiring.Domain", "UnityEngine.UI"],
   "autoReferenced": true
 }

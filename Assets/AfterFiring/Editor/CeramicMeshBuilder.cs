@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace AfterFiring.Editor
 {
-    public class CeramicMeshBuilder
+    public partial class CeramicMeshBuilder
     {
         private const int LatheSegments = 96;
         private const int SamplesPerProfileSpan = 2;
@@ -16,19 +16,28 @@ namespace AfterFiring.Editor
         private readonly List<Vector2> _regions = new();
         private readonly List<int> _triangles = new();
 
-        public void AddVessel(Vector2[] outline, int firstPaintableRing, int lastPaintableRing, float height)
+        public void AddVessel(Vector2[] outline, int firstPaintableRing, int lastPaintableRing, float height,
+            int rim = -1)
         {
             Vector2[] profile = SmoothProfile(outline, SamplesPerProfileSpan);
             int first = firstPaintableRing * SamplesPerProfileSpan;
             int last = lastPaintableRing * SamplesPerProfileSpan;
             AddLatheStrip(profile, 0, first, height, Vector2.zero);
             AddLatheStrip(profile, first, last, height, Vector2.right);
+
+            if (rim > lastPaintableRing)
+            {
+                int lip = rim * SamplesPerProfileSpan;
+                AddLatheStrip(profile, last, lip, height, Vector2.zero);
+                last = lip;
+            }
+
             AddLatheStrip(profile, last, profile.Length - 1, height, Vector2.up);
         }
 
         public void AddHandle(Vector2[] outline)
         {
-            Vector2[] profile = SmoothProfile(outline, HandleSegments / 4);
+            Vector2[] profile = SmoothProfile(outline, HandleSegments / 4, false);
             for (int ring = 0; ring < profile.Length; ring++)
             {
                 Vector2 center = profile[ring];
@@ -70,7 +79,7 @@ namespace AfterFiring.Editor
             return mesh;
         }
 
-        private static Vector2[] SmoothProfile(Vector2[] outline, int subdivisions)
+        private static Vector2[] SmoothProfile(Vector2[] outline, int subdivisions, bool isLathe = true)
         {
             Vector2[] profile = new Vector2[(outline.Length - 1) * subdivisions + 1];
             for (int index = 0; index < outline.Length - 1; index++)
@@ -83,7 +92,11 @@ namespace AfterFiring.Editor
                 {
                     float t = step / (float)subdivisions;
                     Vector2 sample = BlendSpan(start, from, to, end, t);
-                    sample.x = Mathf.Max(0f, sample.x);
+                    if (isLathe)
+                    {
+                        sample.x = Mathf.Max(0f, sample.x);
+                    }
+
                     sample.y = Mathf.Max(0f, sample.y);
                     profile[index * subdivisions + step] = sample;
                 }

@@ -1,0 +1,1 @@
+-keep class studio.afterfiring.touch.GlazeTouch { public static *; }

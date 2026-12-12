@@ -1,3 +1,4 @@
+using AfterFiring.StudioUnity;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -9,23 +10,24 @@ namespace AfterFiring.Editor.QA
 {
     public static class AfterFiringSmokeCapture
     {
-        private const int Width = 1280;
-        private const int Height = 720;
         private const int DepthBits = 24;
 
-        public static void Write(Camera camera, string path)
+        public static void Write(Camera camera, string path, int width, int height)
         {
-            RenderTexture target = RenderTexture.GetTemporary(Width, Height, DepthBits, RenderTextureFormat.ARGB32);
-            Texture2D image = new Texture2D(Width, Height, TextureFormat.RGB24, false);
+            RenderTexture target = RenderTexture.GetTemporary(width, height, DepthBits, RenderTextureFormat.ARGB32);
+            Texture2D image = new Texture2D(width, height, TextureFormat.RGB24, false);
             RenderTexture previousTarget = RenderTexture.active;
             RenderTexture previousCameraTarget = camera.targetTexture;
             camera.targetTexture = target;
+            StudioSurface surface = Object.FindAnyObjectByType<StudioSurface>();
+            surface.RefreshFraming(new Rect(0f, 0f, width, height), new Rect(0f, 0f, width, height));
             Dictionary<Canvas, float> overlays = MoveOverlaysToCamera(camera);
 
             try
             {
                 RenderPipeline.StandardRequest request = new RenderPipeline.StandardRequest();
                 request.destination = target;
+
                 if (RenderPipeline.SupportsRenderRequest(camera, request) == false)
                 {
                     throw new InvalidOperationException("URP camera capture requires a graphics device.");
@@ -34,13 +36,20 @@ namespace AfterFiring.Editor.QA
                 RenderPipeline.SubmitRenderRequest(camera, request);
                 RenderPipeline.SubmitRenderRequest(camera, request);
                 RenderTexture.active = target;
-                image.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
+                image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 Validate(image, path);
-                File.WriteAllBytes(path, image.EncodeToPNG());
+
+                if (Environment.GetEnvironmentVariable("AF_LOSSLESS") == "1")
+                {
+                    File.WriteAllBytes(path, image.EncodeToPNG());
+                }
+
+                File.WriteAllBytes(Path.ChangeExtension(path, ".jpg"), image.EncodeToJPG(90));
             }
             finally
             {
                 camera.targetTexture = previousCameraTarget;
+                surface.RefreshFraming(camera.pixelRect, Screen.safeArea);
                 RestoreOverlays(overlays);
                 Canvas.ForceUpdateCanvases();
                 RenderTexture.active = previousTarget;
@@ -53,6 +62,7 @@ namespace AfterFiring.Editor.QA
         {
             Dictionary<Canvas, float> overlays = new Dictionary<Canvas, float>();
             Canvas[] canvases = Object.FindObjectsByType<Canvas>();
+
             foreach (Canvas canvas in canvases)
             {
                 if (canvas.isRootCanvas == false || canvas.renderMode != RenderMode.ScreenSpaceOverlay)
@@ -86,6 +96,7 @@ namespace AfterFiring.Editor.QA
             Color32[] pixels = image.GetPixels32();
             int visiblePixels = 0;
             int magentaPixels = 0;
+
             foreach (Color32 pixel in pixels)
             {
                 if (pixel.r > 15 || pixel.g > 15 || pixel.b > 15)

@@ -1,5 +1,6 @@
 using System;
 using AfterFiring.Application;
+using DG.Tweening;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
@@ -10,43 +11,20 @@ namespace AfterFiring.Presentation
         IPointerUpHandler, IPointerExitHandler, ISubmitHandler
     {
         private const float PressScale = 0.965f;
-        private const float PressSpeed = 17f;
+        private const float PressSeconds = 0.095f;
 
         private RectTransform _visual;
         private UnityEngine.UI.Image _hit;
         private StudioAction _action;
         private bool _isAvailable;
-        private bool _isPressed;
+        private Tween _motion;
 
         public event Action<StudioAction> Requested;
 
-        private void Update()
-        {
-            if (_visual == null)
-            {
-                return;
-            }
-
-            float target = 1f;
-            if (_isPressed)
-            {
-                target = PressScale;
-            }
-
-            float current = _visual.localScale.x;
-            if (Mathf.Abs(current - target) < 0.001f)
-            {
-                return;
-            }
-
-            float response = 1f - Mathf.Exp(-Time.deltaTime * PressSpeed);
-            float scale = Mathf.Lerp(current, target, response);
-            _visual.localScale = Vector3.one * scale;
-        }
-
         private void OnDisable()
         {
-            _isPressed = false;
+            _motion?.Kill();
+
             if (_visual != null)
             {
                 _visual.localScale = Vector3.one;
@@ -61,13 +39,19 @@ namespace AfterFiring.Presentation
             SetAvailable(true);
         }
 
+        public void SetAction(StudioCommand command, float value)
+        {
+            _action = new StudioAction(command, value);
+        }
+
         public void SetAvailable(bool isAvailable)
         {
             _isAvailable = isAvailable;
             _hit.raycastTarget = isAvailable;
+
             if (isAvailable == false)
             {
-                _isPressed = false;
+                AnimatePress(1f);
             }
         }
 
@@ -81,22 +65,35 @@ namespace AfterFiring.Presentation
 
         public void OnPointerDown(PointerEventData eventData)
         {
-            _isPressed = _isAvailable && eventData.button == PointerEventData.InputButton.Left;
+            if (_isAvailable && eventData.button == PointerEventData.InputButton.Left)
+            {
+                AnimatePress(PressScale);
+            }
         }
 
         public void OnPointerUp(PointerEventData eventData)
         {
-            _isPressed = false;
+            AnimatePress(1f);
         }
 
         public void OnPointerExit(PointerEventData eventData)
         {
-            _isPressed = false;
+            AnimatePress(1f);
         }
 
         public void OnSubmit(BaseEventData eventData)
         {
             RequestAction();
+        }
+
+        private void AnimatePress(float scale)
+        {
+            _motion?.Kill();
+
+            if (gameObject.activeInHierarchy && Mathf.Abs(_visual.localScale.x - scale) > 0.001f)
+            {
+                _motion = _visual.DOScale(scale, PressSeconds).SetUpdate(true).SetEase(Ease.OutQuad);
+            }
         }
 
         private void RequestAction()

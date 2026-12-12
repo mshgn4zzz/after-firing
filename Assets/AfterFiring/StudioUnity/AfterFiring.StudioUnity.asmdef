@@ -3,6 +3,7 @@
     "rootNamespace": "AfterFiring.StudioUnity",
     "references": [
         "AfterFiring.Domain",
+        "AfterFiring.Art",
         "AfterFiring.Application",
         "Unity.InputSystem",
         "Unity.ugui",

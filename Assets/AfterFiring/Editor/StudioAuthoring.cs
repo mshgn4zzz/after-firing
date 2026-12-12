@@ -1,4 +1,5 @@
 using System;
+using AfterFiring.Domain;
 using AfterFiring.Infrastructure;
 using AfterFiring.Presentation;
 using AfterFiring.StudioUnity;
@@ -18,7 +19,7 @@ namespace AfterFiring.Editor
     {
         private const string Root = "Assets/AfterFiring";
         private const string Art = Root + "/Art";
-        private const string ScenePath = Root + "/Scenes/AfterFiring.unity";
+        private const string ScenePath = StudioPreview.ScenePath;
         private const float DeckHeight = 0.53f;
 
         [MenuItem("After Firing/Regenerate the Workshop")]
@@ -42,6 +43,7 @@ namespace AfterFiring.Editor
             navigation.AddComponent<EventSystem>();
             navigation.AddComponent<InputSystemUIInputModule>();
             StudioView hud = new GameObject("Order desk").AddComponent<StudioView>();
+            hud.SetGrain(RequireAsset<Texture2D>(Art + "/Textures/ClayGrain.png"));
             GameObject workshop = new GameObject("Workshop");
             StudioSound sound = CreateSound(workshop.transform);
             StudioSurface surface = workshop.AddComponent<StudioSurface>();
@@ -67,13 +69,13 @@ namespace AfterFiring.Editor
             anchor.tag = "MainCamera";
             Camera camera = anchor.AddComponent<Camera>();
             camera.orthographic = true;
-            camera.orthographicSize = 1.92f;
+            camera.orthographicSize = 3.04f;
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color32(198, 180, 218, 255);
+            camera.backgroundColor = new Color32(24, 48, 65, 255);
             camera.nearClipPlane = 0.05f;
             camera.farClipPlane = 60f;
-            camera.transform.position = new Vector3(0f, 3.1f, -6.3f);
-            camera.transform.LookAt(new Vector3(0f, 1.27f, 0f));
+            camera.transform.position = new Vector3(0f, 4.71f, -12.6f);
+            camera.transform.LookAt(new Vector3(0f, 1.05f, 0f));
             camera.stereoTargetEye = StereoTargetEyeMask.None;
             camera.allowMSAA = true;
             camera.allowHDR = true;
@@ -110,6 +112,8 @@ namespace AfterFiring.Editor
             Object.DestroyImmediate(floor.GetComponent<Collider>());
             MeshRenderer renderer = floor.GetComponent<MeshRenderer>();
             renderer.sharedMaterial = ReadMaterial("Studio Sweep", "After Firing/Studio Sweep");
+            renderer.sharedMaterial.SetTexture("_Cove", RequireAsset<Texture2D>(Art + "/Textures/Cove.png"));
+            EditorUtility.SetDirty(renderer.sharedMaterial);
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
             return renderer;
@@ -118,11 +122,11 @@ namespace AfterFiring.Editor
         private static Transform CreateWheel(out MeshRenderer lamp)
         {
             Transform stage = new GameObject("Ceramics wheel").transform;
-            Material foot = ReadLit("Wheel plinth", new Color32(88, 72, 105, 255), 0.07f, 0.37f);
-            Material enamel = ReadLit("Lavender enamel", new Color32(145, 127, 165, 255), 0.13f, 0.38f);
-            Material aluminum = ReadLit("Brushed platter", new Color32(196, 176, 175, 255), 0.29f, 0.53f);
-            Material bat = ReadLit("Porous throwing bat", new Color32(198, 172, 142, 255), 0.03f, 0.24f);
-            Material rule = ReadLit("Foundry scale", new Color32(228, 201, 168, 255), 0.03f, 0.26f);
+            Material foot = ReadLit("Wheel plinth", new Color32(38, 48, 53, 255), 0.07f, 0.37f);
+            Material enamel = ReadLit("Lavender enamel", new Color32(57, 100, 107, 255), 0.13f, 0.38f);
+            Material aluminum = ReadLit("Brushed platter", new Color32(182, 183, 174, 255), 0.29f, 0.53f);
+            Material bat = ReadLit("Porous throwing bat", new Color32(182, 154, 121, 255), 0.03f, 0.24f);
+            Material rule = ReadLit("Foundry scale", new Color32(249, 210, 153, 255), 0.03f, 0.26f);
 
             AddWheelPart(stage, "Recessed rubber foot", foot, 1.23f, 0.035f, 0.14f, 0.025f);
             AddWheelPart(stage, "Powder coated base", enamel, 1.46f, 0.10f, 0.30f, 0.055f);
@@ -193,12 +197,15 @@ namespace AfterFiring.Editor
 
         private static Mesh[] ReadVessels()
         {
-            return new[]
+            var vessels = new Mesh[(int)VesselForm.Bottle + 1];
+
+            for (int i = 0; i < vessels.Length; i++)
             {
-                RequireAsset<Mesh>(Art + "/Meshes/Cup.asset"),
-                RequireAsset<Mesh>(Art + "/Meshes/Bowl.asset"),
-                RequireAsset<Mesh>(Art + "/Meshes/Vase.asset")
-            };
+                VesselForm form = (VesselForm)i;
+                vessels[i] = RequireAsset<Mesh>($"{Art}/Meshes/{form}.asset");
+            }
+
+            return vessels;
         }
 
         private static MeshFilter CreateVessel(Transform wheel, Mesh mesh, out MeshRenderer renderer)
@@ -235,18 +242,19 @@ namespace AfterFiring.Editor
             GameObject node = new GameObject("Recorded workshop and guitar");
             node.transform.SetParent(root, false);
             StudioSound sound = node.AddComponent<StudioSound>();
-            AudioSource guitar = AddLoop(node, "Romanza.ogg", 0.21f);
-            AudioSource wheel = AddLoop(node, "Wheel.wav", 0f);
-            AudioSource glaze = AddLoop(node, "Brush.wav", 0f);
+            AudioSource guitar = AddLoop(node, "Romanza.ogg");
+            AudioSource wheel = AddLoop(node, "Wheel.wav");
+            AudioSource glaze = AddLoop(node, "Brush.wav");
             AudioSource cues = node.AddComponent<AudioSource>();
             cues.playOnAwake = false;
             sound.SetUp(guitar, wheel, glaze, cues,
                 RequireAsset<AudioClip>(Art + "/Audio/Kiln.wav"),
-                RequireAsset<AudioClip>(Art + "/Audio/Cup.wav"));
+                RequireAsset<AudioClip>(Art + "/Audio/Cup.wav"),
+                RequireAsset<AudioClip>(Art + "/Audio/Breakers.ogg"));
             return sound;
         }
 
-        private static AudioSource AddLoop(GameObject root, string filename, float volume)
+        private static AudioSource AddLoop(GameObject root, string filename)
         {
             GameObject node = new GameObject(filename);
             node.transform.SetParent(root.transform, false);
@@ -254,7 +262,7 @@ namespace AfterFiring.Editor
             source.clip = RequireAsset<AudioClip>(Art + "/Audio/" + filename);
             source.loop = true;
             source.playOnAwake = true;
-            source.volume = volume;
+            source.volume = 0f;
             return source;
         }
 

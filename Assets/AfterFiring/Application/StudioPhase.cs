@@ -6,6 +6,7 @@ namespace AfterFiring.Application
         Painting,
         Firing,
         Result,
-        Complete
+        Table,
+        Album
     }
 }

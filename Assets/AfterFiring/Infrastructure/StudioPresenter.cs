@@ -1,5 +1,6 @@
 using System;
 using AfterFiring.Application;
+using R3;
 using UnityEngine;
 using VContainer.Unity;
 
@@ -11,6 +12,9 @@ namespace AfterFiring.Infrastructure
         private readonly IStudioView _view;
         private readonly IStudioSurface _surface;
         private readonly IStudioFeedback[] _feedback;
+        private readonly StudioHaptics _touch = new StudioHaptics();
+        private readonly Subject<StudioFrame> _frames = new Subject<StudioFrame>();
+        private readonly CompositeDisposable _bindings = new CompositeDisposable();
 
         private int _frameVersion = -1;
         private int _coatingVersion = -1;
@@ -28,6 +32,15 @@ namespace AfterFiring.Infrastructure
         {
             _view.Requested += OnRequested;
             _surface.SetUp(_session.Coating.Width, _session.Coating.Height);
+            _bindings.Add(_frames.Subscribe(_view.Render));
+            _bindings.Add(_frames.Subscribe(_surface.Render));
+            _bindings.Add(_frames.Subscribe(_touch.Render));
+
+            foreach (IStudioFeedback feedback in _feedback)
+            {
+                _bindings.Add(_frames.Subscribe(feedback.Render));
+            }
+
             Refresh();
         }
 
@@ -40,6 +53,10 @@ namespace AfterFiring.Infrastructure
         public void Dispose()
         {
             _view.Requested -= OnRequested;
+            _bindings.Dispose();
+            _frames.Dispose();
+            _touch.Dispose();
+            _session.SaveSettings();
         }
 
         private void OnRequested(StudioAction action)
@@ -55,13 +72,7 @@ namespace AfterFiring.Infrastructure
             if (_frameVersion != _session.Version)
             {
                 _frameVersion = _session.Version;
-                StudioFrame frame = _session.GetFrame();
-                _view.Render(frame);
-                _surface.Render(frame);
-                foreach (IStudioFeedback feedback in _feedback)
-                {
-                    feedback.Render(frame);
-                }
+                _frames.OnNext(_session.GetFrame());
             }
 
             if (_coatingVersion != _session.Coating.Version)

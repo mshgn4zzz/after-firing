@@ -4,6 +4,15 @@ namespace AfterFiring.Domain
     {
         Cup,
         Bowl,
-        Vase
+        Vase,
+        Tumbler,
+        BudVase,
+        Pitcher,
+        Goblet,
+        Jar,
+        Amphora,
+        Teapot,
+        Coupe,
+        Bottle
     }
 }

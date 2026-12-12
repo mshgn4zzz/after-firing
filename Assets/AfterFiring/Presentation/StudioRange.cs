@@ -12,7 +12,8 @@ namespace AfterFiring.Presentation
 
         private RectTransform _rail;
         private RectTransform _bar;
-        private KilnDial _dial;
+        private StudioCommand _command;
+        private RectTransform _thumb;
         private float _value;
         private float _displayValue = -1f;
         private int _pointerId;
@@ -32,10 +33,8 @@ namespace AfterFiring.Presentation
                 return;
             }
 
-            _displayValue = Mathf.Lerp(Mathf.Max(0f, _displayValue), _value,
-                1f - Mathf.Exp(-Time.deltaTime * ApproachSpeed));
-            _bar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, _rail.rect.width * _displayValue);
-            _dial.SetLevel(_displayValue);
+            float blend = 1f - Mathf.Exp(-Time.unscaledDeltaTime * ApproachSpeed);
+            SetDisplay(Mathf.Lerp(Mathf.Max(0f, _displayValue), _value, blend));
         }
 
         private void OnDisable()
@@ -43,16 +42,27 @@ namespace AfterFiring.Presentation
             _isHeld = false;
         }
 
-        public void SetUp(RectTransform rail, RectTransform bar, KilnDial dial)
+        public void SetUp(RectTransform rail, RectTransform bar, StudioCommand command, RectTransform thumb)
         {
+            if (command != StudioCommand.SetMusic && command != StudioCommand.SetEffects)
+            {
+                throw new ArgumentOutOfRangeException(nameof(command));
+            }
+
             _rail = rail;
             _bar = bar;
-            _dial = dial;
+            _command = command;
+            _thumb = thumb;
         }
 
         public void SetValue(float value)
         {
             _value = Mathf.Clamp01(value);
+
+            if (_isHeld || _displayValue < 0f)
+            {
+                SetDisplay(_value);
+            }
         }
 
         public void OnPointerDown(PointerEventData eventData)
@@ -78,10 +88,28 @@ namespace AfterFiring.Presentation
 
         public void OnPointerUp(PointerEventData eventData)
         {
-            if (_pointerId == eventData.pointerId)
+            if (_isHeld == false || _pointerId != eventData.pointerId)
             {
-                _isHeld = false;
+                return;
             }
+
+            RequestValue(eventData);
+            _isHeld = false;
+            StudioCommand commit = StudioCommand.CommitMusic;
+
+            if (_command == StudioCommand.SetEffects)
+            {
+                commit = StudioCommand.CommitEffects;
+            }
+
+            Requested?.Invoke(new StudioAction(commit));
+        }
+
+        private void SetDisplay(float value)
+        {
+            _displayValue = value;
+            _bar.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, _rail.rect.width * _displayValue);
+            _thumb.anchoredPosition = new Vector2(_rail.rect.width * _displayValue, 0f);
         }
 
         private void RequestValue(PointerEventData eventData)
@@ -93,7 +121,12 @@ namespace AfterFiring.Presentation
             }
 
             float value = Mathf.InverseLerp(_rail.rect.xMin, _rail.rect.xMax, position.x);
-            Requested?.Invoke(new StudioAction(StudioCommand.SetSpin, value));
+            float level = Mathf.Round(value * 100f) / 100f;
+
+            if (level != _value)
+            {
+                Requested?.Invoke(new StudioAction(_command, level));
+            }
         }
     }
 }

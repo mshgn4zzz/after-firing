@@ -4,17 +4,17 @@ namespace AfterFiring.Tests
 {
     public class MemoryStudioProgress : IStudioProgress
     {
-        public int AcceptedOrders { get; set; }
+        public StudioProfile Profile { get; set; } = new StudioProfile(true);
         public int SaveCount { get; private set; }
 
-        public int LoadAcceptedOrders()
+        public StudioProfile Load()
         {
-            return AcceptedOrders;
+            return Profile;
         }
 
-        public void SaveAcceptedOrders(int acceptedOrders)
+        public void Save(StudioProfile profile)
         {
-            AcceptedOrders = acceptedOrders;
+            Profile = profile;
             SaveCount++;
         }
     }

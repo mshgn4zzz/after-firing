@@ -6,11 +6,6 @@ namespace AfterFiring.Presentation
 {
     public partial class StudioView
     {
-        private const float Margin = 37f;
-        private const float PanelWidth = 245f;
-        private const float Gutter = 17f;
-        private const float ContentWidth = PanelWidth - Gutter * 2f;
-
         private static RectTransform CreateNode(string name, RectTransform parent)
         {
             GameObject node = new GameObject(name, typeof(RectTransform));
@@ -52,35 +47,33 @@ namespace AfterFiring.Presentation
             return image;
         }
 
-        private static EnamelPlate GlazePlate(RectTransform node, Color light, Color shade, float radius)
+        private static EnamelPlate GlazePlate(RectTransform node, Color color, float radius)
         {
             EnamelPlate plate = node.gameObject.AddComponent<EnamelPlate>();
-            plate.color = Color.white;
+            plate.color = color;
             plate.raycastTarget = false;
-            plate.SetUp(light, shade, radius);
+            plate.SetRadius(radius);
             return plate;
         }
 
-        private static void AddInset(RectTransform parent, string name, float x, float y, float width, float height,
-            Color light, Color shade, float radius)
-        {
-            RectTransform inset = CreateNode(name, parent);
-            Position(inset, x, y, width, height);
-            GlazePlate(inset, light, shade, radius);
-        }
-
-        private static RectTransform PlaceSide(RectTransform parent, string name, float top, float height,
-            bool isRight)
+        private static RectTransform PlaceBand(RectTransform parent, string name, float inset, float height,
+            bool isBottom = false)
         {
             RectTransform group = CreateNode(name, parent);
-            Position(group, Margin, top, PanelWidth, height);
-            if (isRight)
+            float edge = 1f;
+            float offset = -inset;
+
+            if (isBottom)
             {
-                group.anchorMin = Vector2.one;
-                group.anchorMax = Vector2.one;
-                group.anchoredPosition = new Vector2(-Margin - PanelWidth, -top);
+                edge = 0f;
+                offset = inset;
             }
 
+            group.anchorMin = new Vector2(0.5f, edge);
+            group.anchorMax = group.anchorMin;
+            group.pivot = group.anchorMin;
+            group.sizeDelta = new Vector2(PageWidth, height);
+            group.anchoredPosition = new Vector2(0f, offset);
             return group;
         }
 
@@ -100,168 +93,34 @@ namespace AfterFiring.Presentation
 
             _safeArea = CreateNode("Device safe area", anchor.GetComponent<RectTransform>());
             Stretch(_safeArea);
-            _sheet = CreateNode("Landscape sheet", _safeArea);
+            _sheet = CreateNode("Portrait sheet", _safeArea);
             _sheet.sizeDelta = new Vector2(PageWidth, PageHeight);
             RectTransform sheet = CreateNode("Glaze and kiln controls", _sheet);
             Stretch(sheet);
             _phaseGroup = sheet.gameObject.AddComponent<CanvasGroup>();
 
+            _rim = CreateNode("Glazed lip", anchor.GetComponent<RectTransform>());
+            _rim.SetAsFirstSibling();
+            _rim.anchorMin = Vector2.up;
+            _rim.anchorMax = Vector2.one;
+            _rim.pivot = new Vector2(0.5f, 1f);
+            _rimSurface = AddGlaze(_rim, _coverLip, new Color32(36, 149, 151, 255));
+
+            BuildHeader(sheet);
             BuildCover(sheet);
             BuildOrder(sheet);
+            BuildHint(_orderPanel);
+            BuildSizes(_orderPanel);
             BuildPalette(sheet);
             BuildPainting(sheet);
             BuildFiring(sheet);
             BuildResult(sheet);
+            BuildPanels(anchor.GetComponent<RectTransform>());
             _orderPanel.gameObject.SetActive(false);
             _palette.gameObject.SetActive(false);
             _painting.gameObject.SetActive(false);
             _firing.gameObject.SetActive(false);
             _result.gameObject.SetActive(false);
-        }
-
-        private void BuildCover(RectTransform parent)
-        {
-            const float CoverWidth = 312f;
-            const float InnerWidth = 250f;
-            const float Inset = 31f;
-            _cover = CreateNode("Studio cover", parent);
-            Position(_cover, Margin, 131f, CoverWidth, 410f);
-            GlazePlate(_cover, new Color32(252, 243, 244, 252), new Color32(237, 218, 228, 252), 40f);
-
-            AddText("Workshop caption", _cover, "Мастерская глазури", Inset + 2f, 30f, InnerWidth, 26f, 15, _secondary);
-            _title = AddDisplay("Studio title", _cover, "После\nобжига",
-                Inset - 3f, 59f, InnerWidth + 4f, 172f, 79);
-            _title.alignment = TextAnchor.UpperLeft;
-            _title.verticalOverflow = VerticalWrapMode.Overflow;
-            _lead = AddText("Studio introduction", _cover,
-                "Распишите глину на круге и посмотрите, как глазурь меняется в печи.",
-                Inset + 2f, 234f, InnerWidth - 3f, 89f, 18);
-            _lead.alignment = TextAnchor.UpperLeft;
-            CreateAction("Begin order", _cover, "Первый заказ", StudioCommand.Begin,
-                Inset, 325f, InnerWidth, 54f, true, out _beginText, out _);
-        }
-
-        private void BuildOrder(RectTransform parent)
-        {
-            _orderPanel = PlaceSide(parent, "Glazed order tile", 59f, 412f, false);
-            GlazePlate(_orderPanel, new Color32(252, 242, 229, 250), new Color32(239, 211, 199, 250), 29f);
-            _orderCounter = AddText("Order counter", _orderPanel, "", Gutter + 3f, 16f, ContentWidth, 25f, 15);
-            _orderTitle = AddDisplay("Order title", _orderPanel, "", Gutter, 43f, ContentWidth + 3f, 96f, 43);
-            _orderTitle.alignment = TextAnchor.UpperLeft;
-            _orderTitle.verticalOverflow = VerticalWrapMode.Overflow;
-            _brief = AddText("Order brief", _orderPanel, "", Gutter + 3f, 142f, ContentWidth - 3f, 81f, 16);
-            _brief.alignment = TextAnchor.UpperLeft;
-
-            AddInset(_orderPanel, "Matte sketch recess", Gutter, 231f, ContentWidth, 159f,
-                new Color32(228, 199, 190, 255), new Color32(250, 225, 208, 255), 21f);
-            RectTransform drawing = CreateNode("Band and rim sketch", _orderPanel);
-            Position(drawing, 0f, 0f, 183f, 129f);
-            CenterGraphic(drawing, PanelWidth * 0.5f - 3f, 310f);
-            _sketch = drawing.gameObject.AddComponent<OrderSketch>();
-            _sketch.color = Color.white;
-            _sketch.raycastTarget = false;
-        }
-
-        private void BuildPalette(RectTransform parent)
-        {
-            _palette = PlaceSide(parent, "Glaze sample tray", 491f, 164f, false);
-            GlazePlate(_palette, new Color32(239, 217, 234, 252), new Color32(213, 183, 220, 252), 31f);
-            AddText("Glaze tray label", _palette, "Глазури", Gutter + 3f, 10f, ContentWidth, 24f, 15, _ink);
-            for (int glaze = 0; glaze < _chips.Length; glaze++)
-            {
-                BuildSwatch(glaze);
-            }
-
-            _glazeHint = AddText(
-                "Requested colors", _palette, "", Gutter + 3f, 131f, ContentWidth - 4f, 22f, 13, _ink);
-        }
-
-        private void BuildSwatch(int glaze)
-        {
-            const float SwatchSize = 66f;
-            const float SwatchWidth = 71f;
-            RectTransform node = CreateNode($"Glaze {glaze + 1}", _palette);
-            Position(node, Gutter + glaze * SwatchWidth, 32f, SwatchWidth, 94f);
-            Image hit = Paint(node, Color.clear, true);
-            RectTransform visual = CreateNode("Ceramic sample", node);
-            Stretch(visual);
-            RectTransform socket = CreateNode("Selected sample socket", visual);
-            Position(socket, 0f, 0f, 58f, 58f);
-            CenterGraphic(socket, SwatchWidth * 0.5f, SwatchSize * 0.5f);
-            EnamelPlate selection = GlazePlate(socket, new Color32(119, 88, 130, 255),
-                new Color32(86, 62, 100, 255), 29f);
-            RectTransform disc = CreateNode("Glazed chip", visual);
-            Position(disc, 0f, 0f, SwatchSize, SwatchSize);
-            CenterGraphic(disc, SwatchWidth * 0.5f, SwatchSize * 0.50f);
-            GlazeChip chip = disc.gameObject.AddComponent<GlazeChip>();
-            chip.color = Color.white;
-            chip.raycastTarget = false;
-            chip.SetUp(_transfers, selection, glaze);
-            _chips[glaze] = chip;
-
-            string name = GlazePalette.GetName(glaze);
-            Text label = AddText("Glaze name", visual, name, 0f, 67f, SwatchWidth, 22f, 14, _ink);
-            label.alignment = TextAnchor.MiddleCenter;
-            StudioControl action = node.gameObject.AddComponent<StudioControl>();
-            action.SetUp(hit, visual, StudioCommand.SelectGlaze, glaze);
-            ConnectControl(action);
-        }
-
-        private void BuildPainting(RectTransform parent)
-        {
-            _painting = PlaceSide(parent, "Wheel and firing controls", 93f, 562f, true);
-            RectTransform console = CreateNode("Kiln controller housing", _painting);
-            Position(console, 0f, 0f, PanelWidth, 324f);
-            GlazePlate(console, new Color32(94, 70, 99, 255), new Color32(58, 44, 66, 255), 38f);
-            AddText("Wheel title", console, "Скорость круга", Gutter + 2f, 15f, ContentWidth - 4f, 28f, 17,
-                _enamelText).alignment = TextAnchor.MiddleCenter;
-
-            BuildRange(console);
-            AddText("Apply glaze instructions", _painting,
-                "Проведите по глине. Задержите палец для плотного слоя.",
-                Gutter + 4f, 341f, ContentWidth - 8f, 63f, 16, _ink);
-
-            _clear = CreateAction("Clear glaze", _painting, "Смыть глазурь", StudioCommand.Clear,
-                Gutter, 438f, ContentWidth, 47f, false, out _, out _);
-            _fire = CreateAction("Fire vessel", _painting, "Обжечь", StudioCommand.Fire,
-                Gutter, 495f, ContentWidth, 61f, true, out _, out _fireFace);
-        }
-
-        private void BuildRange(RectTransform panel)
-        {
-            RectTransform node = CreateNode("Wheel speed", panel);
-            Position(node, 14f, 44f, PanelWidth - 28f, 260f);
-            Paint(node, Color.clear, true);
-
-            KilnDial dial = CreateDial(node, 12f, 0f, ContentWidth - 17f, new Color32(244, 195, 120, 255));
-            _speedValue = AddText("Wheel speed value", node, "", 70f, 73f, 77f, 45f, 23, _enamelText);
-            _speedValue.alignment = TextAnchor.MiddleCenter;
-            RectTransform track = AddRule("Speed rail", node, 12f, 214f, PanelWidth - 52f, 4f,
-                new Color32(132, 105, 142, 255));
-            RectTransform indicator = AddRule("Speed signal", track, 0f, 0f, 0f, 4f,
-                new Color32(248, 203, 121, 255));
-            Text start = AddText("Slow end", node, "0", 12f, 224f, 20f, 20f, 13, _enamelText);
-            start.alignment = TextAnchor.MiddleLeft;
-            Text limit = AddText("Fast end", node, "100", 160f, 224f, 45f, 20f, 13, _enamelText);
-            limit.alignment = TextAnchor.MiddleRight;
-
-            _speed = node.gameObject.AddComponent<StudioRange>();
-            _speed.SetUp(track, indicator, dial);
-            _speed.Requested += OnRequested;
-        }
-
-        private void BuildFiring(RectTransform parent)
-        {
-            _firing = PlaceSide(parent, "Kiln status", 120f, 352f, true);
-            GlazePlate(_firing, new Color32(96, 62, 86, 255), new Color32(61, 43, 62, 255), 36f);
-            Text caption = AddDisplay("Kiln title", _firing, "В печи", Gutter, 13f, ContentWidth, 63f, 51);
-            caption.color = _enamelText;
-            caption.alignment = TextAnchor.MiddleCenter;
-            _heatDial = CreateDial(_firing, 29f, 77f, 186f, new Color32(253, 182, 102, 255));
-            _heatValue = AddText("Kiln heat value", _firing, "", 85f, 143f, 74f, 46f, 23, _enamelText);
-            _heatValue.alignment = TextAnchor.MiddleCenter;
-            _heatLabel = AddText("Kiln stage", _firing, "", 12f, 282f, 221f, 39f, 17, _enamelText);
-            _heatLabel.alignment = TextAnchor.MiddleCenter;
         }
 
         private static KilnDial CreateDial(RectTransform parent, float x, float y, float size, Color signal)
@@ -274,39 +133,6 @@ namespace AfterFiring.Presentation
             dial.raycastTarget = false;
             dial.SetSignal(signal);
             return dial;
-        }
-
-        private void BuildResult(RectTransform parent)
-        {
-            _result = PlaceSide(parent, "Firing result", 56f, 600f, true);
-            RectTransform verdict = CreateNode("Glaze quality tile", _result);
-            Position(verdict, 0f, 0f, PanelWidth, 423f);
-            GlazePlate(verdict, new Color32(251, 240, 216, 255), new Color32(232, 198, 180, 255), 35f);
-
-            AddDisplay("Firing result title", verdict, "После печи", Gutter + 5f, 14f, ContentWidth, 61f, 48);
-            _resultNumber = AddDisplay("Result score", verdict, "", Gutter + 3f, 69f, 115f, 100f, 91);
-            AddText("Score maximum", verdict, "из 100", Gutter + 125f, 121f, 61f, 29f, 16, _ink);
-            BuildMetric(verdict, 0, "Полоса", 196f);
-            BuildMetric(verdict, 1, "Матовый край", 249f);
-            BuildMetric(verdict, 2, "Смешение", 302f);
-            _resultNote = AddText("Firing result note", verdict, "", Gutter + 5f, 350f, ContentWidth - 5f, 53f, 15);
-            _resultNote.alignment = TextAnchor.UpperLeft;
-
-            CreateAction("Retry order", _result, "Повторить заказ", StudioCommand.Retry,
-                Gutter, 450f, ContentWidth, 55f, false, out _, out _);
-            CreateAction("Next order", _result, "Следующий заказ", StudioCommand.Next,
-                Gutter, 524f, ContentWidth, 67f, true, out _nextText, out _);
-        }
-
-        private void BuildMetric(RectTransform parent, int index, string name, float y)
-        {
-            const float Inset = Gutter + 5f;
-            AddText(name + " label", parent, name, Inset, y - 10f, 135f, 24f, 15, _ink);
-            Text value = AddText(name + " value", parent, "", Inset + 133f, y - 10f, 64f, 24f, 15, _ink);
-            value.alignment = TextAnchor.MiddleRight;
-            AddRule(name + " well", parent, Inset, y + 22f, MeterWidth, 4f, _line);
-            _meterNumbers[index] = value;
-            _meterBars[index] = AddRule(name + " pigment", parent, Inset, y + 22f, 0f, 4f, _accent);
         }
 
         private static RectTransform AddRule(
@@ -324,6 +150,7 @@ namespace AfterFiring.Presentation
             Text label = AddText(name, parent, copy, x, y, width, height, size, _ink);
             label.font = _displayFont;
             label.lineSpacing = 0.91f;
+            label.resizeTextMinSize = Mathf.FloorToInt(size * 0.58f);
             return label;
         }
 
@@ -353,33 +180,102 @@ namespace AfterFiring.Presentation
             return label;
         }
 
-        private StudioControl CreateAction(string name, RectTransform parent, string copy, StudioCommand command,
-            float x, float y, float width, float height, bool isPrimary, out Text text, out EnamelPlate face)
+        private StudioButton AddAction(RectTransform parent, string name, StudioCommand command,
+            float x, float y, float width, float height, bool isPrimary = false, float value = 0f)
         {
             RectTransform node = CreateNode(name, parent);
             Position(node, x, y, width, height);
             Image hit = Paint(node, Color.clear, true);
             RectTransform visual = CreateNode("Button surface", node);
             Stretch(visual);
+            Color face = Color.clear;
+            Color ink = _paper;
+            int fontSize = 25;
 
-            Color background = new Color32(248, 231, 236, 255);
-            Color shadow = new Color32(218, 182, 207, 255);
-            Color foreground = _ink;
+            Graphic surface;
+            float labelHeight = height;
+
             if (isPrimary)
             {
-                background = new Color32(114, 75, 120, 255);
-                shadow = new Color32(80, 52, 94, 255);
-                foreground = _enamelText;
+                face = _clay;
+                ink = _ink;
+                fontSize = Mathf.Clamp(Mathf.RoundToInt(height * 0.28f), 21, 33);
+                surface = AddGlaze(visual, new Rect(0f, 82f, 336f, 114f), face);
+                labelHeight *= 0.86f;
+            }
+            else
+            {
+                surface = GlazePlate(visual, face, 16f);
             }
 
-            face = GlazePlate(visual, background, shadow, height * 0.5f);
-            text = AddText("Button label", visual, copy, 8f, 0f, width - 16f, height, 17, foreground);
-            text.alignment = TextAnchor.MiddleCenter;
-
+            Text label = AddText("Button label", visual, "", 8f, 0f, width - 16f, labelHeight, fontSize, ink);
+            label.alignment = TextAnchor.MiddleCenter;
+            label.font = _buttonFont;
             StudioControl action = node.gameObject.AddComponent<StudioControl>();
-            action.SetUp(hit, visual, command);
+            action.SetUp(hit, visual, command, value);
             ConnectControl(action);
-            return action;
+            return new StudioButton(action, surface, label);
+        }
+
+        private RectTransform AddCoin(RectTransform parent, float x, float y, float size)
+        {
+            RectTransform coin = CreateNode("Glaze coin", parent);
+            Position(coin, x, y, size, size);
+            RawImage image = coin.gameObject.AddComponent<RawImage>();
+            image.texture = _coin;
+            image.raycastTarget = false;
+            return coin;
+        }
+
+        private RawImage AddGlaze(RectTransform node, Rect source, Color tint)
+        {
+            RawImage image = node.gameObject.AddComponent<RawImage>();
+            image.texture = _transfers;
+            image.material = _swatchMaterial;
+            image.uvRect = GlazeChip.GetRegion(source);
+            image.color = tint;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        private RawImage AddPrint(RectTransform parent, string name, Rect region,
+            float x, float y, float width, float height)
+        {
+            RectTransform target = CreateNode(name, parent);
+            Position(target, x, y, width, height);
+            return _atlas.Print(target, region);
+        }
+
+        private void AddPaper(RectTransform rect)
+        {
+            GlazePlate(rect, _paper, 24f).raycastTarget = true;
+        }
+
+        private void AddButtonMark(StudioButton button, Rect mark, float left, float size, Color ink)
+        {
+            RectTransform parent = (RectTransform)button.Label.transform.parent;
+            float y = (parent.rect.height - size) * 0.5f;
+            AddPrint(parent, "Mark", mark, left, y, size, size).color = ink;
+        }
+
+        private StudioRange AddSlider(RectTransform parent, string name, StudioCommand command,
+            float x, float y, float width)
+        {
+            RectTransform node = CreateNode(name, parent);
+            Position(node, x, y, width, 76f);
+            Paint(node, Color.clear, true);
+            RectTransform track = AddRule("Rail", node, 15f, 35f, width - 30f, 6f, _line);
+            RectTransform fill = AddRule("Fill", track, 0f, 0f, 0f, 6f, _accent);
+            RectTransform thumb = CreateNode("Handle", track);
+            thumb.anchorMin = new Vector2(0f, 0.5f);
+            thumb.anchorMax = thumb.anchorMin;
+            thumb.sizeDelta = new Vector2(46f, 46f);
+            AddGlaze(thumb, new Rect(0f, 0f, 80f, 80f), _accent);
+            StudioRange slider = node.gameObject.AddComponent<StudioRange>();
+            slider.SetUp(track, fill, command, thumb);
+            slider.Requested += OnRequested;
+            _sliders.Add(slider);
+            return slider;
         }
     }
 }

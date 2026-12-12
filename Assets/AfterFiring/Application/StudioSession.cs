@@ -3,26 +3,35 @@ using AfterFiring.Domain;
 
 namespace AfterFiring.Application
 {
-    public class StudioSession
+    public partial class StudioSession
     {
-        public const int CanvasWidth = 192;
-        public const int CanvasHeight = 96;
+        public const int CanvasWidth = 384;
+        public const int CanvasHeight = 192;
         public const float FiringSeconds = 6f;
 
-        private const float InitialSpin = 0.45f;
+        private const float InitialSpin = 0.34f;
         private const float MeltingHeat = 0.60f;
+        private const float ProgressInterval = 0.22f;
 
         private readonly IStudioProgress _progress;
-        private readonly GlazeOrder[] _orders = CreateOrders();
+        private readonly OrderBook _book = new OrderBook();
         private readonly GlazeKiln _kiln = new GlazeKiln();
+        private readonly StrokeHistory _history = new StrokeHistory();
 
-        private StudioPhase _phase;
-        private int _orderIndex;
-        private int _glazeIndex;
-        private int _completedCount;
-        private float _spin = InitialSpin;
+        private StudioProfile _profile;
         private float _firingAge;
+        private float _duration = FiringSeconds;
+        private GlazeOrder _firstPalette;
+        private GlazeOrder _otherPalette;
+        private GlazeOrder _earnedPalette;
+        private int _freeIndex;
+        private StrokeRecord _record;
+        private int _measuredVersion = -1;
+        private float _progressAge;
         private bool _isMelted;
+        private bool _isDrawing;
+        private bool _isStrokeSaved;
+        private bool _isSettingsDirty;
 
         public StudioSession(IStudioProgress progress)
         {
@@ -32,35 +41,89 @@ namespace AfterFiring.Application
             }
 
             _progress = progress;
-            _completedCount = Math.Clamp(_progress.LoadAcceptedOrders(), 0, _orders.Length);
-            _orderIndex = GetStartingOrder();
-            _glazeIndex = _orders[_orderIndex].FirstGlaze;
+            _profile = _progress.Load();
+            _profile.Normalize();
+            Catalogue.Normalize(ref _profile);
+            Order = CreateCommission();
         }
 
         public GlazeCanvas Coating { get; } = new GlazeCanvas(CanvasWidth, CanvasHeight);
+        public GlazeOrder Order { get; private set; }
+        public StudioPhase Phase { get; private set; }
+        public StudioPanel Panel { get; private set; }
+        public PaintTool Tool { get; private set; }
+        public int GlazeIndex { get; private set; }
+        public float Spin01 { get; private set; } = InitialSpin;
+        public bool IsFree { get; private set; }
+        public bool IsGuideVisible { get; private set; } = true;
         public GlazeResult CurrentResult { get; private set; }
+        public int Reward { get; private set; }
+        public OrderWish Wish { get; private set; }
+        public StrokeRecord Record => _record;
+        public int WishBonus { get; private set; }
+        public PigmentCoverage Coverage { get; private set; }
         public int Version { get; private set; }
+        public int EffectsPreview { get; private set; }
+        public TouchCue Cue { get; private set; }
+        public int TouchSequence { get; private set; }
 
         public StudioFrame GetFrame()
         {
-            return new StudioFrame(_orders[_orderIndex], _phase, _orderIndex, _orders.Length, _glazeIndex, _spin,
-                _firingAge / FiringSeconds, CurrentResult, Coating.HasGlaze, _completedCount);
+            return new StudioFrame(this, _profile, _firingAge / _duration, _history.Count);
+        }
+
+        public int GetFillsLeft()
+        {
+            return UpgradeShop.FirstFill + _profile.Fill - _record.Fills;
         }
 
         public bool Paint(float u, float v, float seconds)
         {
-            if (_phase != StudioPhase.Painting)
+            if (Phase != StudioPhase.Painting || Panel != StudioPanel.None || float.IsFinite(u) == false ||
+                float.IsFinite(v) == false || v < 0f || v > 1f || float.IsFinite(seconds) == false || seconds <= 0f)
+            {
+                BreakContact();
+                return false;
+            }
+
+            bool isTap = Tool == PaintTool.Fill || Tool == PaintTool.Stamp;
+
+            if ((isTap && _isStrokeSaved) || (Tool == PaintTool.Fill && GetFillsLeft() == 0))
             {
                 return false;
             }
 
-            bool isFirstStroke = Coating.HasGlaze == false;
-            if (Coating.Paint(u, v, _glazeIndex, seconds) == false)
+            if (_isDrawing == false)
+            {
+                _history.Capture(Coating, _record);
+                _isDrawing = true;
+            }
+
+            bool isPainted = Coating.IsPainted();
+
+            if (PaintWithTip(u, v, seconds) == false)
             {
                 return false;
             }
 
-            if (isFirstStroke)
+            if (_isStrokeSaved == false)
+            {
+                _history.Commit();
+                _record.RecordStroke(this);
+                _isStrokeSaved = true;
+
+                if (isTap)
+                {
+                    Signal(TouchCue.Join);
+                }
+                else
+                {
+                    Signal(TouchCue.Glaze);
+                }
+
+                Version++;
+            }
+            else if (isPainted != Coating.IsPainted())
             {
                 Version++;
             }
@@ -68,204 +131,264 @@ namespace AfterFiring.Application
             return true;
         }
 
+        public float GetBrushScale()
+        {
+            switch (Tip)
+            {
+                case BrushTip.Marble:
+                    return 0.85f;
+
+                case BrushTip.Ribbon:
+                    return 0.39f;
+
+                case BrushTip.Scribe:
+                    return ScribeScale;
+            }
+
+            switch (Tool)
+            {
+                case PaintTool.Brush:
+                case PaintTool.Sponge:
+                    return GlazeCanvas.GetStrokeScale(GetBrushSize());
+
+                case PaintTool.Stencil:
+                    return GetStencilScale();
+
+                case PaintTool.Detail:
+                    return 0.4f;
+
+                default:
+                    return 1f;
+            }
+        }
+
+        public void EndStroke()
+        {
+            BreakContact();
+
+            if (_isStrokeSaved)
+            {
+                RefreshProgress();
+            }
+
+            if (Tool == PaintTool.Fill && GetFillsLeft() == 0)
+            {
+                Tool = PaintTool.Stencil;
+                Version++;
+            }
+
+            _isDrawing = false;
+            _isStrokeSaved = false;
+        }
+
         public bool Tick(float seconds)
         {
-            if (_phase != StudioPhase.Firing || float.IsFinite(seconds) == false || seconds <= 0f)
+            if (Panel != StudioPanel.None || float.IsFinite(seconds) == false || seconds <= 0f)
             {
                 return false;
             }
 
-            _firingAge = Math.Min(FiringSeconds, _firingAge + seconds);
-            if (_isMelted == false && _firingAge >= FiringSeconds * MeltingHeat)
+            if (Phase == StudioPhase.Table)
             {
-                CurrentResult = _kiln.Fire(Coating, _orders[_orderIndex]);
+                return TickTable(seconds);
+            }
+
+            if (Phase == StudioPhase.Painting && _isStrokeSaved && IsFree == false)
+            {
+                _progressAge += seconds;
+
+                if (_progressAge >= ProgressInterval)
+                {
+                    return RefreshProgress();
+                }
+            }
+
+            if (Phase != StudioPhase.Firing)
+            {
+                return false;
+            }
+
+            _firingAge = Math.Min(_duration, _firingAge + seconds);
+
+            if (_isMelted == false && _firingAge >= _duration * MeltingHeat)
+            {
+                CurrentResult = _kiln.Fire(Coating, Order);
                 _isMelted = true;
             }
 
-            if (_firingAge >= FiringSeconds)
+            if (_firingAge >= _duration)
             {
-                _phase = StudioPhase.Result;
+                Phase = StudioPhase.Result;
+                Signal(TouchCue.Fired);
+
+                if (IsFree == false)
+                {
+                    if (Wish != OrderWish.None && _record.Count > 0 && _record.IsMissed == false &&
+                        CurrentResult.Score >= OrderBonus.TargetScore)
+                    {
+                        WishBonus = OrderBonus.Reward;
+                    }
+
+                    Reward = UpgradeShop.GetReward(CurrentResult.Score, _profile.Display)
+                        + UpgradeShop.GetStreakBonus(CurrentResult.Score, _profile.Streak) + WishBonus;
+                }
             }
 
             Version++;
             return true;
         }
 
-        public bool Apply(StudioAction action)
+        public void SaveSettings()
         {
-            bool isChanged;
-            switch (action.Command)
+            if (Table != null && Table.IsDirty && Table.Piece.IsComplete == false)
             {
-                case StudioCommand.Begin:
-                    isChanged = TryBegin();
-                    break;
-
-                case StudioCommand.SelectGlaze:
-                    isChanged = TrySelectGlaze(action.Value);
-                    break;
-
-                case StudioCommand.SetSpin:
-                    isChanged = TrySetSpin(action.Value);
-                    break;
-
-                case StudioCommand.Clear:
-                    isChanged = _phase == StudioPhase.Painting && Coating.Clear();
-                    break;
-
-                case StudioCommand.Fire:
-                    isChanged = TryFire();
-                    break;
-
-                case StudioCommand.Retry:
-                    isChanged = TryRetry();
-                    break;
-
-                case StudioCommand.Next:
-                    isChanged = TryAcceptOrder();
-                    break;
-
-                default:
-                    return false;
+                StoreDraft(false);
+                _isSettingsDirty = true;
             }
 
-            if (isChanged)
+            if (_isSettingsDirty)
             {
-                Version++;
+                _progress.Save(_profile);
+                _isSettingsDirty = false;
+            }
+        }
+
+        private static int GetNext(int index)
+        {
+            if (index >= int.MaxValue - 1)
+            {
+                return 0;
             }
 
-            return isChanged;
+            return index + 1;
         }
 
-        private static GlazeOrder[] CreateOrders()
+        private void Signal(TouchCue cue)
         {
-            return new[]
-            {
-                new GlazeOrder(VesselForm.Cup, "Чайная чашка",
-                    "Сирень и мёд смешиваются в полосе под краем. Оставьте край матовым.",
-                    0, 1, 0.56f, 0.79f, 0.89f),
-                new GlazeOrder(VesselForm.Bowl, "Утренняя пиала",
-                    "Селадон и мёд встречаются вокруг середины. Край должен остаться матовым.",
-                    2, 1, 0.42f, 0.71f, 0.86f),
-                new GlazeOrder(VesselForm.Vase, "Ваза для первой ветки",
-                    "Сирень и селадон ложатся по плечу вазы. Горлышко оставьте матовым.",
-                    0, 2, 0.48f, 0.76f, 0.85f)
-            };
+            Cue = cue;
+            TouchSequence++;
         }
 
-        private bool TryBegin()
+        private bool RefreshProgress()
         {
-            if (_phase != StudioPhase.Cover && _phase != StudioPhase.Complete)
+            _progressAge = 0f;
+
+            if (IsFree || Phase != StudioPhase.Painting || _measuredVersion == Coating.Version)
             {
                 return false;
             }
 
-            BeginOrder(GetStartingOrder());
+            _measuredVersion = Coating.Version;
+            PigmentCoverage coverage = GlazeAssessment.MeasurePigments(Coating, Order);
+
+            if (coverage.Equals(Coverage))
+            {
+                return false;
+            }
+
+            Coverage = coverage;
+            Version++;
             return true;
         }
 
-        private int GetStartingOrder()
+        private GlazeOrder CreateCommission()
         {
-            if (_completedCount < _orders.Length)
-            {
-                return _completedCount;
-            }
-
-            return 0;
+            return _book.Create(_profile.AcceptedOrders, OrderBonus.GetUnlockedCount(_profile.CompletedWishes));
         }
 
-        private void BeginOrder(int order)
+        private void SwapPalette()
         {
-            _orderIndex = order;
-            _glazeIndex = _orders[order].FirstGlaze;
-            _spin = InitialSpin;
-            _firingAge = 0f;
-            _isMelted = false;
-            CurrentResult = default;
-            Coating.Clear();
-            _phase = StudioPhase.Painting;
-        }
-
-        private bool TrySelectGlaze(float selection)
-        {
-            if (_phase != StudioPhase.Painting || float.IsFinite(selection) == false ||
-                selection < 0f || selection >= GlazeCanvas.ChannelCount)
+            if (_otherPalette == null)
             {
-                return false;
+                _firstPalette = Order;
+                _otherPalette = _book.CreateAlternate(Order);
             }
 
-            int glaze = (int)selection;
-            if (glaze == _glazeIndex || glaze != selection)
+            int unlocked = OrderBonus.GetUnlockedCount(_profile.CompletedWishes);
+
+            if (Order == _firstPalette)
             {
-                return false;
+                Order = _otherPalette;
             }
-
-            _glazeIndex = glaze;
-            return true;
-        }
-
-        private bool TrySetSpin(float spin)
-        {
-            if (_phase != StudioPhase.Painting || float.IsFinite(spin) == false)
+            else if (Order == _otherPalette && unlocked > 0)
             {
-                return false;
-            }
+                if (_earnedPalette == null)
+                {
+                    _earnedPalette = _book.CreateBonusPalette(_firstPalette, unlocked);
+                }
 
-            spin = Math.Clamp(spin, 0f, 1f);
-            if (spin == _spin)
-            {
-                return false;
-            }
-
-            _spin = spin;
-            return true;
-        }
-
-        private bool TryFire()
-        {
-            if (_phase != StudioPhase.Painting || Coating.HasGlaze == false)
-            {
-                return false;
-            }
-
-            _phase = StudioPhase.Firing;
-            return true;
-        }
-
-        private bool TryRetry()
-        {
-            if (_phase != StudioPhase.Result)
-            {
-                return false;
-            }
-
-            BeginOrder(_orderIndex);
-            return true;
-        }
-
-        private bool TryAcceptOrder()
-        {
-            if (_phase != StudioPhase.Result)
-            {
-                return false;
-            }
-
-            int accepted = _orderIndex + 1;
-            if (accepted > _completedCount)
-            {
-                _completedCount = accepted;
-                _progress.SaveAcceptedOrders(_completedCount);
-            }
-
-            if (accepted >= _orders.Length)
-            {
-                _phase = StudioPhase.Complete;
+                Order = _earnedPalette;
             }
             else
             {
-                BeginOrder(accepted);
+                Order = _firstPalette;
+            }
+        }
+
+        private void BeginOrder(GlazeOrder order)
+        {
+            if (Order != order)
+            {
+                _firstPalette = null;
+                _otherPalette = null;
+                _earnedPalette = null;
             }
 
-            return true;
+            Order = order;
+            GlazeIndex = 0;
+            Spin01 = InitialSpin;
+            _firingAge = 0f;
+            _record = default;
+            _isMelted = false;
+            CurrentResult = default;
+            Coverage = default;
+            Reward = 0;
+            WishBonus = 0;
+            Wish = OrderBonus.GetWish(_profile.AcceptedOrders);
+            Coating.Clear();
+            _history.Reset();
+            IsGuideVisible = IsFree == false;
+            Tool = PaintTool.Stencil;
+            Tip = BrushTip.Standard;
+
+            if (IsFree)
+            {
+                Tool = PaintTool.Brush;
+                Wish = OrderWish.None;
+            }
+
+            Phase = StudioPhase.Painting;
+        }
+
+        private void AcceptOrder()
+        {
+            if (IsFree)
+            {
+                _freeIndex = GetNext(_freeIndex);
+                BeginOrder(_book.CreateFree(_freeIndex));
+                return;
+            }
+
+            _profile.AcceptedOrders = GetNext(_profile.AcceptedOrders);
+            _profile.Balance = (int)Math.Min(int.MaxValue, (long)_profile.Balance + Reward);
+            _profile.Record = Math.Max(_profile.Record, CurrentResult.Score);
+
+            if (WishBonus > 0 && _profile.CompletedWishes < int.MaxValue - 1)
+            {
+                _profile.CompletedWishes++;
+            }
+
+            if (CurrentResult.Score >= UpgradeShop.StreakTarget)
+            {
+                _profile.Streak = Math.Min(_profile.Streak + 1, UpgradeShop.MaxStreak);
+            }
+            else
+            {
+                _profile.Streak = 0;
+            }
+
+            _progress.Save(_profile);
+            BeginOrder(CreateCommission());
         }
     }
 }

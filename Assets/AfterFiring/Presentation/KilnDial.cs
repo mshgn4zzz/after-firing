@@ -7,11 +7,13 @@ namespace AfterFiring.Presentation
     [RequireComponent(typeof(CanvasRenderer))]
     public class KilnDial : MaskableGraphic
     {
-        private const int DiscSegments = 56;
+        public const float StartAngle = -130f;
+        public const float EndAngle = 130f;
+
+        private const int DiscSegments = 88;
         private const int KnurlCount = 40;
         private const int ScaleSteps = 20;
-        private const float Sweep = 256f;
-        private const float StartAngle = -Sweep * 0.5f;
+        private const float Sweep = EndAngle - StartAngle;
 
         private Color _signal;
         private float _level;
@@ -43,27 +45,24 @@ namespace AfterFiring.Presentation
                 return;
             }
 
-            Color casing = new Color32(75, 58, 80, 255);
-            Color upper = new Color32(204, 180, 193, 255);
-            Color lower = new Color32(93, 72, 100, 255);
-            AddDisc(mesh, new Vector2(0f, -3f), radius * 0.76f, new Color32(29, 21, 33, 180), casing);
-            AddDisc(mesh, Vector2.zero, radius * 0.73f, upper, lower);
-            AddKnurl(mesh, radius);
-
-            Color silver = new Color32(217, 191, 194, 255);
-            AddDisc(mesh, Vector2.zero, radius * 0.62f, silver, casing);
-            AddDisc(mesh, Vector2.zero, radius * 0.595f,
-                new Color32(160, 131, 151, 255), new Color32(116, 94, 124, 255));
+            Color casing = new Color32(23, 41, 46, 255);
+            Color ivory = new Color32(251, 242, 219, 255);
+            Color metal = new Color32(161, 156, 142, 255);
+            Color edge = new Color32(207, 194, 169, 255);
+            AddDisc(mesh, new Vector2(0f, -3f), radius * 0.76f, casing, new Color32(8, 24, 28, 255));
+            AddDisc(mesh, Vector2.zero, radius * 0.72f, edge, new Color32(100, 103, 99, 255));
+            float angle = StartAngle + _level * Sweep;
+            AddKnurl(mesh, radius, angle);
+            AddDisc(mesh, Vector2.zero, radius * 0.645f, Color.white, metal);
+            AddDisc(mesh, Vector2.zero, radius * 0.62f, ivory, edge);
             AddScale(mesh, radius);
-
-            Vector2 marker = Heading(StartAngle + _level * Sweep);
-            AddRadialMark(mesh, marker, radius * 0.59f, radius * 0.45f, 3f, _signal);
-            AddDisc(mesh, Vector2.zero, radius * 0.38f, new Color32(49, 39, 57, 255), casing);
-            AddDisc(mesh, Vector2.zero, radius * 0.355f,
-                new Color32(46, 34, 52, 255), new Color32(38, 29, 43, 255));
+            Vector2 marker = GetHeading(angle);
+            AddRadialMark(mesh, marker, radius * 0.636f, radius * 0.426f, 5f, casing);
+            AddDisc(mesh, Vector2.zero, radius * 0.414f, metal, ivory);
+            AddDisc(mesh, Vector2.zero, radius * 0.391f, casing, new Color32(45, 70, 72, 255));
         }
 
-        private static Vector2 Heading(float angle)
+        private static Vector2 GetHeading(float angle)
         {
             float radians = angle * Mathf.Deg2Rad;
             return new Vector2(Mathf.Sin(radians), Mathf.Cos(radians));
@@ -75,7 +74,7 @@ namespace AfterFiring.Presentation
             mesh.AddVert(center, Color.Lerp(shade, light, 0.5f), Vector2.zero);
             for (int index = 0; index <= DiscSegments; index++)
             {
-                Vector2 edge = Heading(index * 360f / DiscSegments);
+                Vector2 edge = GetHeading(index * 360f / DiscSegments);
                 Color tint = Color.Lerp(shade, light, edge.y * 0.5f + 0.5f);
                 mesh.AddVert(center + edge * radius, tint, Vector2.zero);
                 if (index > 0)
@@ -98,13 +97,13 @@ namespace AfterFiring.Presentation
             mesh.AddTriangle(vertex, vertex + 2, vertex + 3);
         }
 
-        private static void AddKnurl(VertexHelper mesh, float radius)
+        private static void AddKnurl(VertexHelper mesh, float radius, float angle)
         {
             for (int tick = 0; tick < KnurlCount; tick++)
             {
-                Vector2 direction = Heading(tick * 360f / KnurlCount);
+                Vector2 direction = GetHeading(angle + tick * 360f / KnurlCount);
                 AddRadialMark(mesh, direction, radius * 0.713f, radius * 0.645f, 1.8f,
-                    new Color32(64, 49, 74, 175));
+                    new Color32(32, 45, 46, 145));
             }
         }
 
@@ -113,16 +112,16 @@ namespace AfterFiring.Presentation
             for (int step = 0; step <= ScaleSteps; step++)
             {
                 float scale = (float)step / ScaleSteps;
-                Vector2 direction = Heading(StartAngle + scale * Sweep);
+                Vector2 direction = GetHeading(StartAngle + scale * Sweep);
                 float inner = radius * 0.83f;
-                float width = 1.2f;
+                float width = 1.6f;
                 if (step % 5 == 0)
                 {
                     inner = radius * 0.79f;
-                    width = 1.9f;
+                    width = 2.6f;
                 }
 
-                Color tint = new Color32(185, 157, 177, 235);
+                Color tint = new Color32(159, 180, 177, 220);
                 if (scale <= _level)
                 {
                     tint = _signal;

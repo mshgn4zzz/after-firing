@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace AfterFiring.Editor
 {
-    public static class CeramicAssetAuthoring
+    public static partial class CeramicAssetAuthoring
     {
         private const string Art = "Assets/AfterFiring/Art";
 
@@ -16,9 +16,163 @@ namespace AfterFiring.Editor
             SaveMesh("Cup", CreateCup());
             SaveMesh("Bowl", CreateBowl());
             SaveMesh("Vase", CreateVase());
+            GenerateCoastalForms();
             Texture2D grain = CeramicGrainAuthoring.Generate(Art + "/Textures/ClayGrain.png");
             SaveMaterial(grain);
             AssetDatabase.SaveAssets();
+        }
+
+        public static void GenerateCoastalForms()
+        {
+            SaveMesh("Tumbler", CreateTumbler());
+            SaveMesh("BudVase", CreateBudVase());
+            GenerateTableware();
+        }
+
+        public static void GenerateTableware()
+        {
+            EnsureFolder("Meshes");
+            SaveMesh("Pitcher", CreatePitcher());
+            SaveMesh("Goblet", CreateGoblet());
+            SaveMesh("Jar", CreateJar());
+            GenerateTeaService();
+        }
+
+        private static Mesh CreateTumbler()
+        {
+            var builder = new CeramicMeshBuilder();
+            Vector2[] profile =
+            {
+                new(0f, .05f), new(.40f, .05f), new(.48f, .006f), new(.52f, .006f),
+                new(.54f, .06f), new(.55f, .21f), new(.60f, .55f), new(.63f, .9f),
+                new(.66f, 1.34f), new(.69f, 1.72f), new(.72f, 1.91f), new(.72f, 1.96f),
+                new(.69f, 1.98f), new(.66f, 1.96f), new(.64f, 1.85f), new(.59f, 1.3f),
+                new(.56f, .9f), new(.52f, .54f), new(.47f, .26f), new(.38f, .18f), new(0f, .18f)
+            };
+
+            builder.AddVessel(profile, 4, 12, 1.98f);
+            return builder.Build("Tumbler");
+        }
+
+        private static Mesh CreateBudVase()
+        {
+            var builder = new CeramicMeshBuilder();
+            Vector2[] profile =
+            {
+                new(0f, .06f), new(.42f, .06f), new(.45f, .005f), new(.50f, .005f),
+                new(.55f, .074f), new(.75f, .18f), new(.94f, .37f), new(1.02f, .6f),
+                new(1.00f, .81f), new(.88f, 1.04f), new(.68f, 1.2f), new(.46f, 1.32f),
+                new(.38f, 1.42f), new(.40f, 1.52f), new(.48f, 1.63f), new(.48f, 1.68f),
+                new(.44f, 1.70f), new(.40f, 1.67f), new(.31f, 1.50f), new(.31f, 1.38f),
+                new(.44f, 1.22f), new(.74f, 1.06f), new(.90f, .8f), new(.91f, .59f),
+                new(.81f, .38f), new(.57f, .22f), new(0f, .2f)
+            };
+
+            builder.AddVessel(profile, 4, 16, 1.7f);
+            return builder.Build("BudVase");
+        }
+
+        private static Mesh CreatePitcher()
+        {
+            const float Height = 2.10f;
+            var builder = new CeramicMeshBuilder();
+            Vector2[] profile =
+            {
+                new(0f, .058f), new(.40f, .058f), new(.46f, .015f), new(.52f, .008f),
+                new(.55f, .032f), new(.56f, .102f), new(.63f, .168f), new(.719f, .282f),
+                new(.806f, .461f), new(.858f, .68f), new(.87f, .886f), new(.842f, 1.084f),
+                new(.766f, 1.286f), new(.65f, 1.475f), new(.55f, 1.621f), new(.512f, 1.764f),
+                new(.536f, 1.902f), new(.596f, 1.998f), new(.647f, 2.054f), new(.643f, 2.085f),
+                new(.618f, Height), new(.589f, 2.084f), new(.54f, 2.024f), new(.468f, 1.912f),
+                new(.44f, 1.756f), new(.475f, 1.593f), new(.584f, 1.431f), new(.689f, 1.25f),
+                new(.758f, 1.069f), new(.788f, .89f), new(.777f, .696f), new(.726f, .49f),
+                new(.632f, .315f), new(.51f, .217f), new(.365f, .191f), new(0f, .19f)
+            };
+            Vector2[] handle =
+            {
+                new(.49f, 1.875f), new(.641f, 1.87f), new(.865f, 1.9f), new(1.09f, 1.854f),
+                new(1.247f, 1.695f), new(1.295f, 1.46f), new(1.257f, 1.212f), new(1.167f, .977f),
+                new(1.063f, .766f), new(.966f, .569f), new(.873f, .418f), new(.758f, .446f)
+            };
+
+            builder.AddVessel(profile, 4, 20, Height);
+            builder.AddHandle(handle);
+            Mesh pitcher = builder.Build("Pitcher");
+            ShapeSpout(pitcher, Height);
+            return pitcher;
+        }
+
+        private static void ShapeSpout(Mesh pitcher, float height)
+        {
+            const float Length = .256f;
+            const float HalfWidth = .32f;
+            const float Rise = .34f;
+            Vector3[] vertices = pitcher.vertices;
+            Vector3[] normals = pitcher.normals;
+
+            for (int index = 0; index < vertices.Length; index++)
+            {
+                Vector3 point = vertices[index];
+
+                if (point.x >= 0f || point.y <= height - Rise || Mathf.Abs(point.z) >= HalfWidth)
+                {
+                    continue;
+                }
+
+                float across = point.z / HalfWidth;
+                float along = (point.y - height + Rise) / Rise;
+                float taper = 1f - across * across;
+                float pull = Length * along * taper;
+                Vector3 normal = normals[index];
+                vertices[index].x -= pull * along * taper;
+                normal.y += normal.x * 2f * pull * taper / Rise;
+                normal.z -= normal.x * 4f * pull * across * along / HalfWidth;
+                normals[index] = normal.normalized;
+            }
+
+            pitcher.vertices = vertices;
+            pitcher.normals = normals;
+            pitcher.RecalculateBounds();
+        }
+
+        private static Mesh CreateGoblet()
+        {
+            var builder = new CeramicMeshBuilder();
+            Vector2[] profile =
+            {
+                new(0f, .048f), new(.33f, .048f), new(.46f, .016f), new(.54f, .008f),
+                new(.578f, .027f), new(.57f, .068f), new(.466f, .113f), new(.302f, .151f),
+                new(.187f, .206f), new(.15f, .278f), new(.154f, .364f), new(.207f, .434f),
+                new(.354f, .516f), new(.527f, .621f), new(.685f, .755f), new(.785f, .924f),
+                new(.829f, 1.127f), new(.825f, 1.34f), new(.79f, 1.53f), new(.762f, 1.731f),
+                new(.786f, 1.891f), new(.831f, 1.988f), new(.832f, 2.022f), new(.805f, 2.04f),
+                new(.773f, 2.025f), new(.724f, 1.915f), new(.696f, 1.731f), new(.72f, 1.52f),
+                new(.754f, 1.32f), new(.756f, 1.137f), new(.72f, .967f), new(.621f, .807f),
+                new(.465f, .69f), new(.255f, .607f), new(0f, .59f)
+            };
+
+            builder.AddVessel(profile, 8, 23, 2.04f);
+            return builder.Build("Goblet");
+        }
+
+        private static Mesh CreateJar()
+        {
+            var builder = new CeramicMeshBuilder();
+            Vector2[] profile =
+            {
+                new(0f, .058f), new(.57f, .058f), new(.648f, .015f), new(.723f, .008f),
+                new(.76f, .031f), new(.771f, .091f), new(.825f, .131f), new(.942f, .19f),
+                new(1.016f, .288f), new(1.051f, .45f), new(1.06f, .715f), new(1.049f, .945f),
+                new(1.003f, 1.066f), new(.901f, 1.16f), new(.766f, 1.218f), new(.697f, 1.27f),
+                new(.696f, 1.33f), new(.768f, 1.36f), new(.801f, 1.406f), new(.796f, 1.45f),
+                new(.758f, 1.48f), new(.694f, 1.486f), new(.647f, 1.469f), new(.628f, 1.427f),
+                new(.617f, 1.322f), new(.635f, 1.233f), new(.71f, 1.165f), new(.847f, 1.098f),
+                new(.941f, 1.016f), new(.969f, .918f), new(.98f, .711f), new(.968f, .469f),
+                new(.93f, .325f), new(.848f, .246f), new(.683f, .207f), new(0f, .202f)
+            };
+
+            builder.AddVessel(profile, 4, 21, 1.486f);
+            return builder.Build("Jar");
         }
 
         private static Mesh CreateCup()

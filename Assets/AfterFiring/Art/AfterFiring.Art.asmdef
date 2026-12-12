@@ -1,0 +1,5 @@
+{
+    "name": "AfterFiring.Art",
+    "rootNamespace": "AfterFiring.Art",
+    "references": ["AfterFiring.Domain"]
+}

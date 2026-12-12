@@ -36,9 +36,6 @@ Material:
     - _Fired: 0
     - _Heat: 0
     m_Colors:
-    - _Celadon: {r: 0.33299997, g: 0.647, b: 0.58, a: 1}
-    - _ClayColor: {r: 0.77, g: 0.63, b: 0.53999996, a: 1}
-    - _Honey: {r: 0.933, g: 0.675, b: 0.30599996, a: 1}
-    - _Lilac: {r: 0.655, g: 0.46299994, b: 0.804, a: 1}
+    - _ClayColor: {r: 0.96, g: 0.885, b: 0.785, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
